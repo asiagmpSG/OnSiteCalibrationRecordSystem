@@ -68,19 +68,21 @@ table.grid th { font-weight: normal; }
 .results-table th, .results-table td { padding: 0.6mm 2mm; }
 .results-table .row-label { width: 26%; }
 
-.data-block { width: 100mm; margin: 6mm 0 0 8mm; }
-.data-caption { text-align: center; font-size: 10pt; margin: 0 0 1mm; }
-table.data { border-collapse: collapse; font-size: 9.5pt; table-layout: fixed; width: 100mm; }
-table.data th, table.data td { border: 0.6pt solid #000; padding: 0.5mm 2mm; text-align: center; }
-table.data th { font-weight: normal; vertical-align: bottom; }
-table.data th:nth-child(1), table.data td:nth-child(1) { width: 22mm; }
-table.data th:nth-child(2), table.data td:nth-child(2) { width: 22mm; }
-/* Summary table: same two column widths, directly under the data table. */
-table.data.summary { width: 44mm; border-top: 0; }
-table.data.summary tr:first-child td { border-top: 0; }
+.data-block { margin-top: 6mm; }
+table.data { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11pt; }
+table.data th, table.data td { border: 0.6pt solid #000; padding: 0.6mm 2mm; text-align: center; vertical-align: middle; }
+table.data th { font-weight: normal; }
+table.data th:nth-child(1), table.data td:nth-child(1) { width: 13%; }
+table.data th:nth-child(2), table.data td:nth-child(2) { width: 50%; }
+/* Summary table: separate, as wide as the Time + Reference columns (13% + 50% of the page width). */
+table.data.summary { width: 63%; margin-top: 8mm; }
+table.data.summary td:nth-child(1) { width: 20.6%; }
+table.data.summary td:nth-child(2) { width: 79.4%; }
 .hl { background: #ffff00; }
 
-.signatures { display: flex; justify-content: space-between; margin-top: 22mm; }
+.cover { height: 100%; display: flex; flex-direction: column; }
+.cover-bottom { margin-top: auto; padding-bottom: 6mm; }
+.signatures { display: flex; justify-content: space-between; }
 .signatures .who { width: 45%; }
 .signatures .name { text-decoration: underline; }
 .sign-off { margin-top: 10mm; }

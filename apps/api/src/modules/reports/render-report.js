@@ -86,7 +86,9 @@ function coverSheet({ job, setPoints }) {
   const subject = `${esc(eq.name)}${eq.tag ? ` (${esc(eq.tag)})` : ''}`;
   const points = setPoints.length ? `(${setPoints.map((s) => esc(signed(s.setPoint.setpoint))).join('/ ')}) °C` : '';
 
-  return `<h1>CALIBRATION REPORT</h1>
+  // The signatures and the enquiries line sit at the bottom of the cover page, always.
+  return `<div class="cover">
+<h1>CALIBRATION REPORT</h1>
 <p class="report-no"><b>Report No.:</b> ${esc(job.reportNo)}</p>
 <p class="report-no"><b>Job No.:</b> ${esc(job.jobNo)}</p>
 
@@ -107,12 +109,15 @@ ${fieldRows([
     ['Recalibration Date', esc(formatDate(job.recalibrationDate))],
   ])}
 
+<div class="cover-bottom">
 <div class="signatures">
   <div class="who"><div class="name">${esc(job.engineer)}</div><div>Calibration Engineer</div></div>
   <div class="who"><div class="name">${esc(job.approvingOfficer)}</div><div>Approving Officer</div><div>${esc(company.shortName)}</div></div>
 </div>
 
-<p class="enquiries">For further enquiries, please contact the officer at Tel: ${esc(company.tel)} or Email: ${esc(company.email)}</p>`;
+<p class="enquiries">For further enquiries, please contact the officer at Tel: ${esc(company.tel)} or Email: ${esc(company.email)}</p>
+</div>
+</div>`;
 }
 
 function referenceTable(references) {
@@ -187,8 +192,9 @@ function dataSheets({ setPoints }) {
         const cls = isExtreme(row.value, result) ? ' class="hl"' : '';
         return `<tr><td>${esc(timeOf(row.timestamp))}</td><td${cls}>${esc(value)}</td><td>${esc(row.roundedDeviation ?? '')}</td></tr>`;
       }).join('');
-      // As in the DOK55 report: maximum / minimum / average are a separate small table
-      // under the Time and Reference columns, not rows across the deviation column.
+      // As in the issued reports: the table spans the page width, the set point title is the
+      // first row (over the Reference column), and maximum / minimum / average are a separate
+      // table below, as wide as the Time and Reference columns.
       const summary = last
         ? `<table class="data summary">
 <tr><td>maximum</td><td>${esc(result.rounded.max)}</td></tr>
@@ -197,9 +203,11 @@ function dataSheets({ setPoints }) {
 </table>`
         : '';
       sheets.push(`<div class="data-block">
-<p class="data-caption">${esc(title)}${i > 0 ? ' (continued)' : ''}</p>
 <table class="data">
-<thead><tr><th>Time</th><th>Reference (°C)</th><th>Deviation (Reference - Set point)</th></tr></thead>
+<thead>
+<tr><th></th><th>${esc(title)}${i > 0 ? ' (continued)' : ''}</th><th></th></tr>
+<tr><th>Time</th><th>Reference (°C)</th><th>Deviation (Reference - Set point)</th></tr>
+</thead>
 <tbody>${body}</tbody></table>
 ${summary}
 </div>`);
