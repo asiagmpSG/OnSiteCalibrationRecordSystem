@@ -1,5 +1,6 @@
 import { Dec } from './decimal.js';
-import { windowFromStart } from './window.js';
+import { windowFromStart, selectWindow } from './window.js';
+import { deviationsFromSetpoint, countOutsideTolerance } from './deviation.js';
 
 /**
  * Find where the readings have stabilised, as an engineer would by eye:
@@ -51,6 +52,27 @@ export function findStableStart(readings, { durationSeconds, intervalSeconds, ju
     };
   }
   return { start, issues: [] };
+}
+
+/**
+ * From a stable start, move the start later one reading at a time until the window
+ * (start + duration) has no reading outside ± tolerance of the set point (user decision).
+ * Stops when a full window no longer fits. If no later start avoids it, the original
+ * start is kept and the result shows the reading(s) outside tolerance as usual.
+ *
+ * @param {import('./types.js').Reading[]} readings
+ * @param {{ from: string, setpoint: string|number, tolerance: string|number, durationSeconds: number, intervalSeconds: number }} options
+ * @returns {{ start: string, moved: boolean }}
+ */
+export function moveStartToPass(readings, { from, setpoint, tolerance, durationSeconds, intervalSeconds }) {
+  const candidates = readings.filter((r) => r.timestamp && r.value !== null && r.value !== undefined && r.timestamp >= from);
+  for (const candidate of candidates) {
+    const { window } = windowFromStart(readings, candidate.timestamp, durationSeconds, intervalSeconds);
+    if (!window) break;
+    const outside = countOutsideTolerance(deviationsFromSetpoint(selectWindow(readings, window), setpoint), tolerance);
+    if (outside === 0) return { start: candidate.timestamp, moved: candidate.timestamp !== from };
+  }
+  return { start: from, moved: false };
 }
 
 function notFound(message) {

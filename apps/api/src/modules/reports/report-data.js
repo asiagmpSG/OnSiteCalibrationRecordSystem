@@ -1,5 +1,5 @@
 import { loadSetPointReadings, setPointResults, recordingSeconds } from '../jobs/readings.js';
-import { formatDate, joinWithAnd, paragraphs, signed } from './format.js';
+import { formatDate, joinWithAnd, signed } from './format.js';
 
 /**
  * Collect everything the report needs for one job: references used, results per
@@ -60,8 +60,9 @@ export async function buildReportData(store, job, profile) {
     references,
     setPoints,
     // The engineer's own text, if entered, replaces the generated text.
-    methodParagraphs: job.methodText ? paragraphs(job.methodText) : defaultMethodText(job, profile, references),
-    resultsParagraphs: job.resultsText ? paragraphs(job.resultsText) : generatedResults.paragraphs,
+    // Always the generated text in the issued wording (user decision: no hand-edited report text).
+    methodParagraphs: defaultMethodText(job, profile, references),
+    resultsParagraphs: generatedResults.paragraphs,
     warnings,
   };
 }

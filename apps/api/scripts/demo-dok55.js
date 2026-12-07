@@ -92,9 +92,12 @@ try {
   const sp105 = await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '105', tolerance: '2', referenceId: accumac.id });
   const sp300 = await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '300', tolerance: '6', referenceId: thermocouple.id });
 
-  // AccuMac: date from the file name; window from the engineer's (start)/(end) notes.
+  // AccuMac: date from the file name. The app starts at the stable point; the issued report
+  // used the engineer's (start) notes, so choose those here.
   await upload(`/jobs/${job.id}/set-points/${sp50.id}/file`, 'file', '261203 50 deg.txt');
   await upload(`/jobs/${job.id}/set-points/${sp105.id}/file`, 'file', '261203 105 deg.txt');
+  await call('PUT', `/jobs/${job.id}/set-points/${sp50.id}/window`, { start: '2026-12-03T11:37:14' });
+  await call('PUT', `/jobs/${job.id}/set-points/${sp105.id}/window`, { start: '2026-12-03T18:00:29' });
   // testo: no notes in the file, so the window is chosen by the engineer.
   const imp300 = await upload(`/jobs/${job.id}/set-points/${sp300.id}/file`, 'file', '261204 300 deg.csv');
   await call('PUT', `/jobs/${job.id}/set-points/${sp300.id}/window`, { start: '2026-12-04T11:39:12', end: '2026-12-04T14:39:12' });

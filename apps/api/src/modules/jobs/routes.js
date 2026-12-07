@@ -227,7 +227,7 @@ export function jobRoutes(store, { maxUploadBytes }) {
       ...summariseImport(loaded),
       window: setPoint.window,
       windowSource: setPoint.windowSource ?? null,
-      autoStart: autoStart(job, profiles[job.profile], loaded),
+      autoStart: autoStart(job, profiles[job.profile], setPoint, loaded),
       readings: loaded.readings,
     });
   });
@@ -254,12 +254,13 @@ export function jobRoutes(store, { maxUploadBytes }) {
       const found = windowForStart(job, profiles[job.profile], loaded.readings, start);
       if (!found.window) throw badRequest(found.issues[0].message);
       window = found.window;
-      auto = autoStart(job, profiles[job.profile], loaded);
+      auto = autoStart(job, profiles[job.profile], setPoint, loaded);
     }
     setPoint.window = window;
     // Keep track of where the start came from: the suggestion, or the engineer's own choice.
     if (auto && start === auto.start) setPoint.windowSource = auto.source;
     else if (auto && start === auto.stable) setPoint.windowSource = 'stable';
+    else if (auto && start === auto.note) setPoint.windowSource = 'marker';
     else setPoint.windowSource = 'engineer';
     await saveJob(job);
     res.json(setPoint);

@@ -5,6 +5,7 @@ import ErrorBox from './ErrorBox.jsx';
 import IssueList from './IssueList.jsx';
 import ReadingsTable from './ReadingsTable.jsx';
 import DataInput from './DataInput.jsx';
+import { ArrowLeftIcon, ArrowRightIcon } from './icons.jsx';
 
 /**
  * Step 3, one set point: its data (file or typed), the recording window and the results.
@@ -43,6 +44,8 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
   const data = setPoint.data;
   const timed = readings?.readings.filter((r) => r.timestamp) ?? [];
   const auto = readings?.autoStart;
+  const startIndex = setPoint.window ? timed.findIndex((r) => r.timestamp === setPoint.window.start) : -1;
+  const pick = (start) => run(() => api.setWindowStart(jobId, setPoint.id, start));
 
   return (
     <div className="setpoint">
@@ -79,43 +82,57 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
       {readings && (
         <section className="panel-section">
           <h4>2. Recording window ({hours} h)</h4>
-          <div className="inline wrap">
-            <label>
-              Starts at
-              <select
-                value={setPoint.window?.start ?? ''}
-                onChange={(e) => e.target.value && run(() => api.setWindowStart(jobId, setPoint.id, e.target.value))}
-              >
-                <option value="">Choose the first stable reading…</option>
-                {timed.map((r) => (
-                  <option key={`${r.sourceRow}-${r.timestamp}`} value={r.timestamp}>
-                    {formatDateTime(r.timestamp)} · {r.value ?? r.rawText}
-                    {r.timestamp === auto?.stable ? ' (stable)' : ''}
-                    {r.marker === 'start' ? ' (start note)' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {setPoint.window && (
-              <p className="window-summary">
-                → ends at <b>{formatDateTime(setPoint.window.end)}</b>
+          {setPoint.window ? (
+            <div className="window-bar">
+              <div className="window-times">
+                <span className="badge start">START</span> <b>{formatDateTime(setPoint.window.start)}</b>
+                <span className="arrow">→</span>
+                <span className="badge end">END</span> <b>{formatDateTime(setPoint.window.end)}</b>
                 {results?.ready && <span className="muted"> · {formatDuration(results.durationSeconds)} · {results.readingCount} readings</span>}
-              </p>
-            )}
-          </div>
-          <div className="inline wrap start-source">
-            {setPoint.window && SOURCE[setPoint.windowSource] && <span className={`tag ${setPoint.windowSource}`}>{SOURCE[setPoint.windowSource]}</span>}
-            {auto?.stable && setPoint.window?.start !== auto.stable && (
-              <button type="button" className="small" onClick={() => run(() => api.setWindowStart(jobId, setPoint.id, auto.stable))}>
-                Use stable point ({formatDateTime(auto.stable)})
-              </button>
-            )}
-            <span className="muted small">The end is the reading closest to {hours} hours after the start. You can choose any start from the list.</span>
-          </div>
+              </div>
+              {SOURCE[setPoint.windowSource] && (
+                <span className={`tag ${setPoint.windowSource}`}>
+                  {setPoint.windowSource === 'moved' && auto?.movedFrom
+                    ? `Auto: moved from the stable point ${formatDateTime(auto.movedFrom)} so all readings are within tolerance`
+                    : SOURCE[setPoint.windowSource]}
+                </span>
+              )}
+            </div>
+          ) : (
+            <p className="muted">No window yet. Click a reading below to start the window there.</p>
+          )}
           {!setPoint.window && auto?.issues.length > 0 && <IssueList issues={auto.issues} />}
+
+          <div className="inline wrap window-actions">
+            {startIndex >= 0 && (
+              <>
+                <button type="button" className="small" disabled={startIndex === 0} onClick={() => pick(timed[startIndex - 1].timestamp)} title="Start one reading earlier">
+                  <ArrowLeftIcon /> Earlier
+                </button>
+                <button type="button" className="small" disabled={startIndex >= timed.length - 1} onClick={() => pick(timed[startIndex + 1].timestamp)} title="Start one reading later">
+                  Later <ArrowRightIcon />
+                </button>
+              </>
+            )}
+            {auto?.start && setPoint.window?.start !== auto.start && (
+              <button type="button" className="small" onClick={() => pick(auto.start)}>Auto start ({formatDateTime(auto.start)})</button>
+            )}
+            {auto?.note && setPoint.window?.start !== auto.note && (
+              <button type="button" className="small" onClick={() => pick(auto.note)}>Use (start) note ({formatDateTime(auto.note)})</button>
+            )}
+            <span className="muted small">The end is the reading closest to {hours} hours after the start.</span>
+          </div>
+
           <details className="all-readings">
-            <summary>Show all {readings.readingCount} readings</summary>
-            <ReadingsTable readings={readings.readings} window={setPoint.window} />
+            <summary>Show all {readings.readingCount} readings · click a reading to start the window there</summary>
+            <ReadingsTable
+              readings={readings.readings}
+              window={setPoint.window}
+              setpoint={setPoint.setpoint}
+              tolerance={setPoint.tolerance}
+              stable={auto?.stable}
+              onPick={pick}
+            />
           </details>
         </section>
       )}
@@ -144,6 +161,7 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
 /** Where the window start came from. */
 const SOURCE = {
   stable: 'Auto: first stable reading after the warm-up',
+  moved: 'Auto: moved later so all readings are within tolerance',
   marker: 'From the (start) note in the file',
   engineer: 'Chosen by you',
 };

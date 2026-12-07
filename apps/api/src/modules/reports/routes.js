@@ -26,8 +26,8 @@ export function reportRoutes(store) {
     res.json({
       methodParagraphs: data.methodParagraphs,
       resultsParagraphs: data.resultsParagraphs,
-      methodIsGenerated: !job.methodText,
-      resultsAreGenerated: !job.resultsText,
+      methodIsGenerated: true,
+      resultsAreGenerated: true,
       warnings: data.warnings,
     });
   });

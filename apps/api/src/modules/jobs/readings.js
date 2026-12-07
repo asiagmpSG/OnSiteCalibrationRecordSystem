@@ -1,4 +1,4 @@
-import { windowFromMarkers, windowFromStart, findStableStart, calculatePoint } from '@agmp/calc-engine';
+import { windowFromMarkers, windowFromStart, findStableStart, moveStartToPass, calculatePoint } from '@agmp/calc-engine';
 import { getAdapter, dateFromFilename } from '../import/adapters/index.js';
 import { badRequest } from '../../lib/errors.js';
 
@@ -108,32 +108,47 @@ export function windowForStart(job, profile, readings, start) {
 }
 
 /**
- * The start the application suggests for a set point's window:
- * the engineer's "(start)" note in the file if there is one, otherwise the point where
- * the readings have stabilised (end of the warm-up). The engineer can always choose another.
+ * The start the application suggests for a set point's window (the default, user decision):
+ * the point where the readings have stabilised (end of the warm-up). If a reading in that
+ * 3/4-hour window is outside tolerance and starting a little later avoids it, the start moves
+ * later (any 3/4-hour stretch of stable readings is acceptable). If a reading is outside
+ * tolerance whatever the start, the stable point is kept and the result shows it.
+ * The engineer's "(start)" note in the file is only used when no stable point is found;
+ * otherwise it is offered as an option. The engineer can always choose another start.
  *
- * Returns { stable, start, source, issues }:
- *   stable  the stabilised point (or null), shown on screen whatever the source
- *   start   the suggested start (or null when nothing fits: the engineer chooses)
- *   source  'marker' | 'stable' | null
+ * Returns { stable, note, start, source, movedFrom, issues }:
+ *   stable     the stabilised point (or null)
+ *   note       the "(start)" note in the file (or null)
+ *   start      the suggested start (or null when nothing fits: the engineer chooses)
+ *   source     'stable' | 'moved' | 'marker' | null
+ *   movedFrom  the stable point, when source is 'moved'
  */
-export function autoStart(job, profile, loaded) {
-  const found = findStableStart(loaded.readings, {
-    durationSeconds: recordingSeconds(job, profile),
-    intervalSeconds: profile.recording.intervalSeconds,
-  });
-  if (loaded.suggestedWindow) {
-    return { stable: found.start, start: loaded.suggestedWindow.start, source: 'marker', issues: [] };
+export function autoStart(job, profile, setPoint, loaded) {
+  const durationSeconds = recordingSeconds(job, profile);
+  const intervalSeconds = profile.recording.intervalSeconds;
+  const found = findStableStart(loaded.readings, { durationSeconds, intervalSeconds });
+  const note = loaded.suggestedWindow?.start ?? null;
+  const base = { stable: found.start, note, movedFrom: null, issues: [] };
+
+  if (!found.start) {
+    return note
+      ? { ...base, start: note, source: 'marker' }
+      : { ...base, start: null, source: null, issues: found.issues };
   }
-  return { stable: found.start, start: found.start, source: found.start ? 'stable' : null, issues: found.issues };
+  const moved = moveStartToPass(loaded.readings, {
+    from: found.start, setpoint: setPoint.setpoint, tolerance: setPoint.tolerance, durationSeconds, intervalSeconds,
+  });
+  return moved.moved
+    ? { ...base, start: moved.start, source: 'moved', movedFrom: found.start }
+    : { ...base, start: found.start, source: 'stable' };
 }
 
 /**
  * Set a set point's window from the suggested start (used when data is added or replaced).
- * windowSource records where the start came from: 'marker', 'stable' or 'engineer'.
+ * windowSource records where the start came from: 'marker', 'stable', 'moved' or 'engineer'.
  */
 export function applyAutoWindow(job, profile, setPoint, loaded) {
-  const auto = autoStart(job, profile, loaded);
+  const auto = autoStart(job, profile, setPoint, loaded);
   const found = auto.start ? windowForStart(job, profile, loaded.readings, auto.start) : { window: null };
   setPoint.window = found.window;
   setPoint.windowSource = found.window ? auto.source : null;

@@ -104,9 +104,10 @@ describe('generated results statement', () => {
     expect(text.warnings.some((w) => w.includes('1 reading outside ± 6 °C') && w.includes('6.1') && w.includes('MSD WI-4930 requires all recorded temperatures'))).toBe(true);
   });
 
-  it("uses the engineer's own text when entered", async () => {
+  it('always uses the generated text, even if a job has old hand-written text', async () => {
     const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' }, resultsText: 'Own wording.' })).body;
     const text = (await call('GET', `/jobs/${job.id}/report-text`)).body;
-    expect(text).toMatchObject({ resultsAreGenerated: false, resultsParagraphs: ['Own wording.'] });
+    expect(text.resultsAreGenerated).toBe(true);
+    expect(text.resultsParagraphs).not.toContain('Own wording.');
   });
 });

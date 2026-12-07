@@ -48,14 +48,15 @@ Typical order for a new job:
    - **3 Readings**, one set point at a time (tabs at the top):
      **upload** the instrument file, or **Type readings** for a spreadsheet-style grid
      (Enter adds a row 10 minutes on, paste time + reading from Excel, **Seconds** shows hh:mm:ss).
-     The recording **start** is set automatically: from the (start) note in the file if there is one,
-     otherwise at the first stable reading after the warm-up (the reading right after the last big jump).
-     The end is the reading closest to 3 (or 4) hours later. You can always pick another start from the list;
-     **Use stable point** goes back to the automatic one. If the readings are too messy or too short,
-     no start is chosen and you pick it yourself.
-   - **4 Report**: the results of all set points, anything to check, and the method and results text.
-     The text is written automatically; it says "within ± … °C" only when every reading is within tolerance.
-     **Edit text** to write your own, **Use generated text** to go back.
+     The recording **start** is set automatically at the first stable reading after the warm-up
+     (the reading right after the last big jump). If a reading in that window is outside tolerance and
+     starting a little later avoids it, the start moves later; if it can't be avoided, it stays and shows.
+     The end is the reading closest to 3 (or 4) hours later. The window shows as **START → END**.
+     To change it: **Earlier / Later** move the start one reading, **Auto start** and **Use (start) note**
+     jump to those points, or open **Show all readings** and click any reading to start there
+     (the window is shaded, with START and END marks). If no stable start fits, you pick it yourself.
+   - **4 Report**: the results of all set points and anything to check. The method and results text
+     in the report are always generated in the issued wording; "within ± … °C" only when every reading is within tolerance.
 4. **Open report** → **Print / Save as PDF**: Destination "Save as PDF", untick "Headers and footers",
    tick "Background graphics".
 

@@ -154,7 +154,7 @@ export default function JobPage({ jobId, step: stepParam }) {
 
       {step === 4 && (
         <>
-          <ReportStep job={job} results={results} reportText={reportText} onSaveJob={saveJob} />
+          <ReportStep job={job} results={results} reportText={reportText} />
           <StepNav onBack={() => go(3)} />
         </>
       )}

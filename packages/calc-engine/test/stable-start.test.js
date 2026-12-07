@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findStableStart } from '../src/index.js';
+import { findStableStart, moveStartToPass } from '../src/index.js';
 
 /** Readings every 10 minutes from 10:00 on 1 Dec 2026. */
 function series(values) {
@@ -46,3 +46,26 @@ describe('findStableStart', () => {
     expect(findStableStart(r, opts).start).toBe('2026-12-01T10:20:00');
   });
 });
+
+describe('moveStartToPass', () => {
+  const pass = { setpoint: '50', tolerance: '2', ...opts };
+
+  it('moves the start later when that avoids a reading outside tolerance', () => {
+    // 52.05 at 10:20 is outside ± 2; starting at 10:30 leaves it out and 3 h still fit.
+    const r = series(['40.0', '51.95', '52.05', ...steady(22, ['51.9', '51.8'])]);
+    expect(findStableStart(r, opts).start).toBe('2026-12-01T10:10:00');
+    expect(moveStartToPass(r, { ...pass, from: '2026-12-01T10:10:00' })).toEqual({ start: '2026-12-01T10:30:00', moved: true });
+  });
+
+  it('keeps the start when its window already passes', () => {
+    const r = series(steady(20, ['49.9', '50.1']));
+    expect(moveStartToPass(r, { ...pass, from: '2026-12-01T10:00:00' })).toEqual({ start: '2026-12-01T10:00:00', moved: false });
+  });
+
+  it('keeps the start when no later 3-hour window passes', () => {
+    // The reading outside tolerance is near the end: every window that fits includes it.
+    const r = series([...steady(18, ['50.0']), '52.5', '50.0', '50.0']);
+    expect(moveStartToPass(r, { ...pass, from: '2026-12-01T10:00:00' })).toEqual({ start: '2026-12-01T10:00:00', moved: false });
+  });
+});
+

@@ -96,12 +96,18 @@ describe('job DOK55 end to end', () => {
     })).body;
   });
 
-  it('keeps the uploaded file byte for byte and pre-fills the window from the notes', async () => {
+  it('keeps the uploaded file byte for byte, starts at the stable point, and offers the (start) note', async () => {
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '50', tolerance: '2', referenceId: accumac.id })).body;
     const { status, body } = await call('POST', `/jobs/${job.id}/set-points/${sp.id}/file`, await fileForm('file', '261203 50 deg.txt'));
     expect(status).toBe(201);
     expect(body.setPoint.data.recordingDate).toBe('2026-12-03');
-    expect(body.setPoint.window).toEqual({ start: '2026-12-03T11:37:14', end: '2026-12-03T14:37:21' });
+    // Default: the stable point (after the warm-up jump 48.41 → 49.77).
+    expect(body.setPoint.window.start).toBe('2026-12-03T11:17:13');
+    expect(body.setPoint.windowSource).toBe('stable');
+    // The engineer chooses the (start) note, as in the issued DOK55 report.
+    const noted = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-03T11:37:14' });
+    expect(noted.body.window).toEqual({ start: '2026-12-03T11:37:14', end: '2026-12-03T14:37:21' });
+    expect(noted.body.windowSource).toBe('marker');
 
     const original = await readFile(fixture('261203 50 deg.txt'));
     expect(body.setPoint.data.sha256).toBe(createHash('sha256').update(original).digest('hex'));
@@ -128,6 +134,7 @@ describe('job DOK55 end to end', () => {
   it('gives results for all set points of the job', async () => {
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '105', tolerance: '2', referenceId: accumac.id })).body;
     await call('POST', `/jobs/${job.id}/set-points/${sp.id}/file`, await fileForm('file', '261203 105 deg.txt'));
+    await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-03T18:00:29' }); // as in the issued report
     const { body } = await call('GET', `/jobs/${job.id}/results`);
     const bySetpoint = Object.fromEntries(body.setPoints.map((r) => [r.setpoint, r.rounded]));
     expect(bySetpoint).toEqual({
@@ -179,8 +186,10 @@ describe('recording duration: 3 or 4 hours', () => {
     const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '105', tolerance: '2', referenceId: ref.id })).body;
     const up = await call('POST', `/jobs/${job.id}/set-points/${sp.id}/file`, await fileForm('file', '261203 105 deg.txt'));
-    // Start from the (start) note; end = closest reading to start + 3 h.
-    expect(up.body.setPoint.window).toEqual({ start: '2026-12-03T18:00:29', end: '2026-12-03T21:01:53' });
+    expect(up.body.setPoint.window.start).toBe('2026-12-03T15:08:40'); // stable point
+    // The (start) note; end = closest reading to start + 3 h.
+    const noted = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-03T18:00:29' });
+    expect(noted.body.window).toEqual({ start: '2026-12-03T18:00:29', end: '2026-12-03T21:01:53' });
 
     const later = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-03T18:10:34' });
     expect(later.body.window).toEqual({ start: '2026-12-03T18:10:34', end: '2026-12-03T21:11:58' });
@@ -223,20 +232,20 @@ describe('recording duration: 3 or 4 hours', () => {
 });
 
 describe('automatic start of the recording window', () => {
-  it('uses the (start) note first, shows the stable point too, and records the engineer\'s own choice', async () => {
+  it('starts at the stable point by default, offers the (start) note, and records the engineer\'s own choice', async () => {
     const ref = (await call('POST', '/references', { name: 'AccuMac', serialNo: 'S-auto', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'accumac-txt' })).body;
     const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '50', tolerance: '2', referenceId: ref.id })).body;
     const up = await call('POST', `/jobs/${job.id}/set-points/${sp.id}/file`, await fileForm('file', '261203 50 deg.txt'));
-    expect(up.body.setPoint.window.start).toBe('2026-12-03T11:37:14');
-    expect(up.body.setPoint.windowSource).toBe('marker');
+    expect(up.body.setPoint.window.start).toBe('2026-12-03T11:17:13');
+    expect(up.body.setPoint.windowSource).toBe('stable');
 
     const readings = (await call('GET', `/jobs/${job.id}/set-points/${sp.id}/readings`)).body;
     // First reading after the warm-up jump 48.41 → 49.77.
-    expect(readings.autoStart).toMatchObject({ stable: '2026-12-03T11:17:13', start: '2026-12-03T11:37:14', source: 'marker' });
+    expect(readings.autoStart).toMatchObject({ stable: '2026-12-03T11:17:13', note: '2026-12-03T11:37:14', start: '2026-12-03T11:17:13', source: 'stable' });
 
-    const stable = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-03T11:17:13' });
-    expect(stable.body.windowSource).toBe('stable');
+    const noted = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-03T11:37:14' });
+    expect(noted.body.windowSource).toBe('marker');
     const own = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-03T11:27:13' });
     expect(own.body.windowSource).toBe('engineer');
   });
@@ -245,10 +254,31 @@ describe('automatic start of the recording window', () => {
     const ref = (await call('POST', '/references', { name: 'Manual', serialNo: 'S-man', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'manual' })).body;
     const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '50', tolerance: '2', referenceId: ref.id })).body;
-    const rows = [['10:00', '48.0'], ['10:10', '49.9'], ['10:20', '50.0'], ['10:30', '50.0']].map(([time, value]) => ({ time, value }));
+    const rows = [['10:00:00', '48.0'], ['10:10:00', '49.9'], ['10:20:00', '50.0'], ['10:30:00', '50.0']].map(([time, value]) => ({ time, value }));
     const res = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/manual`, { recordingDate: '2026-12-01', rows });
     expect(res.body.setPoint.window).toBe(null);
     const results = (await call('GET', `/jobs/${job.id}/set-points/${sp.id}/results`)).body;
     expect(results.ready).toBe(false);
+  });
+
+  it('moves the automatic start later when that keeps every reading within tolerance', async () => {
+    const ref = (await call('POST', '/references', { name: 'Manual', serialNo: 'S-move', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'manual' })).body;
+    const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
+    const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '50', tolerance: '2', referenceId: ref.id })).body;
+    const values = ['40.0', '51.95', '52.05', ...Array.from({ length: 22 }, (_, i) => (i % 2 ? '51.8' : '51.9'))];
+    const rows = values.map((value, i) => ({ time: `${String(10 + Math.floor(i / 6)).padStart(2, '0')}:${String((i % 6) * 10).padStart(2, '0')}:00`, value }));
+    const res = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/manual`, { recordingDate: '2026-12-01', rows });
+    expect(res.body.setPoint.window.start).toBe('2026-12-01T10:30:00');
+    expect(res.body.setPoint.windowSource).toBe('moved');
+
+    const readings = (await call('GET', `/jobs/${job.id}/set-points/${sp.id}/readings`)).body;
+    expect(readings.autoStart).toMatchObject({ stable: '2026-12-01T10:10:00', start: '2026-12-01T10:30:00', source: 'moved', movedFrom: '2026-12-01T10:10:00' });
+    const results = (await call('GET', `/jobs/${job.id}/set-points/${sp.id}/results`)).body;
+    expect(results.readingsOutsideTolerance).toBe(0);
+
+    // The engineer can still go back to the stable point: the reading outside tolerance then shows.
+    const back = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-01T10:10:00' });
+    expect(back.body.windowSource).toBe('stable');
+    expect((await call('GET', `/jobs/${job.id}/set-points/${sp.id}/results`)).body.readingsOutsideTolerance).toBe(1);
   });
 });

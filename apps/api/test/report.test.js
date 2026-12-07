@@ -57,6 +57,9 @@ beforeAll(async () => {
   await call('POST', `/jobs/${jobId}/set-points/${sp50.id}/file`, await form('file', '261203 50 deg.txt'));
   await call('POST', `/jobs/${jobId}/set-points/${sp105.id}/file`, await form('file', '261203 105 deg.txt'));
   await call('POST', `/jobs/${jobId}/set-points/${sp300.id}/file`, await form('file', '261204 300 deg.csv'));
+  // The windows of the issued DOK55 report (the engineer's (start) notes for 50 and 105 °C).
+  await call('PUT', `/jobs/${jobId}/set-points/${sp50.id}/window`, { start: '2026-12-03T11:37:14' });
+  await call('PUT', `/jobs/${jobId}/set-points/${sp105.id}/window`, { start: '2026-12-03T18:00:29' });
   await call('PUT', `/jobs/${jobId}/set-points/${sp300.id}/window`, { start: '2026-12-04T11:39:12', end: '2026-12-04T14:39:12' });
 });
 

@@ -224,4 +224,17 @@ table.list td.act, table.list th.act { width: 80px; text-align: right; white-spa
 
 .start-source { margin: 2px 0 4px; gap: 10px; }
 .tag { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
-.tag.stable, .tag.marker { background: var(--window); color: var(--green-dark); border-color: transparent; }
+.tag.stable, .tag.marker, .tag.moved { background: var(--window); color: var(--green-dark); border-color: transparent; }
+
+/* Recording window: start / end marks */
+.window-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border-radius: 8px; background: var(--bg); margin-bottom: 8px; }
+.window-times { font-size: 15px; }
+.window-times .arrow { margin: 0 10px; color: var(--muted); }
+.badge { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; padding: 1px 7px; border-radius: 4px; color: #fff; }
+.badge.start { background: var(--green); }
+.badge.end { background: #374151; }
+.window-actions { gap: 8px; margin-bottom: 6px; }
+.window-actions button { display: inline-flex; align-items: center; gap: 4px; }
+table.readings td.mark { width: 64px; }
+table.readings tr.pickable { cursor: pointer; }
+table.readings tr.pickable:hover td { background: #e0f2fe; }
