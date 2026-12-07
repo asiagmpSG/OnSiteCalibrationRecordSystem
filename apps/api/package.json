@@ -1,0 +1,22 @@
+{
+  "name": "@agmp/api",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Local back end: reference instruments, jobs, file import and results. Data is saved as files in data/.",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "demo:dok55": "node scripts/demo-dok55.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@agmp/calc-engine": "*",
+    "csv-parse": "^7.0.3",
+    "express": "^5.3.0",
+    "multer": "^2.5.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

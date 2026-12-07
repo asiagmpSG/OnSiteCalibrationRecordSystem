@@ -1,0 +1,62 @@
+/**
+ * Calls to the server API. Every function returns the parsed JSON,
+ * or throws an Error with the server's message.
+ */
+
+async function request(method, url, body) {
+  const isForm = body instanceof FormData;
+  const res = await fetch(`/api${url}`, {
+    method,
+    headers: body && !isForm ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
+  });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
+  return data;
+}
+
+function fileForm(field, file, extra = {}) {
+  const form = new FormData();
+  form.append(field, file);
+  for (const [key, value] of Object.entries(extra)) {
+    if (value) form.append(key, value);
+  }
+  return form;
+}
+
+export const api = {
+  profiles: () => request('GET', '/profiles'),
+  importFormats: () => request('GET', '/import-formats'),
+
+  listEquipment: () => request('GET', '/equipment'),
+  createEquipment: (data) => request('POST', '/equipment', data),
+  updateEquipment: (id, data) => request('PUT', `/equipment/${id}`, data),
+
+  listReferences: () => request('GET', '/references'),
+  createReference: (data) => request('POST', '/references', data),
+  updateReference: (id, data) => request('PUT', `/references/${id}`, data),
+  uploadCertificateImage: (id, file) => request('POST', `/references/${id}/images`, fileForm('image', file)),
+  removeCertificateImage: (id, storedName) => request('DELETE', `/references/${id}/images/${encodeURIComponent(storedName)}`),
+  certificateImageUrl: (id, storedName) => `/api/references/${id}/images/${encodeURIComponent(storedName)}`,
+
+  listJobs: () => request('GET', '/jobs'),
+  getJob: (id) => request('GET', `/jobs/${id}`),
+  createJob: (data) => request('POST', '/jobs', data),
+  updateJob: (id, data) => request('PUT', `/jobs/${id}`, data),
+  reportUrl: (id) => `/api/jobs/${id}/report`,
+  reportText: (id) => request('GET', `/jobs/${id}/report-text`),
+
+  addSetPoint: (jobId, data) => request('POST', `/jobs/${jobId}/set-points`, data),
+  updateSetPoint: (jobId, spId, data) => request('PUT', `/jobs/${jobId}/set-points/${spId}`, data),
+  deleteSetPoint: (jobId, spId) => request('DELETE', `/jobs/${jobId}/set-points/${spId}`),
+  uploadDataFile: (jobId, spId, file, recordingDate) =>
+    request('POST', `/jobs/${jobId}/set-points/${spId}/file`, fileForm('file', file, { recordingDate })),
+  saveManualReadings: (jobId, spId, recordingDate, rows) =>
+    request('PUT', `/jobs/${jobId}/set-points/${spId}/manual`, { recordingDate, rows }),
+  getReadings: (jobId, spId) => request('GET', `/jobs/${jobId}/set-points/${spId}/readings`),
+  setWindow: (jobId, spId, start, end) => request('PUT', `/jobs/${jobId}/set-points/${spId}/window`, { start, end }),
+  getResults: (jobId, spId) => request('GET', `/jobs/${jobId}/set-points/${spId}/results`),
+  getJobResults: (jobId) => request('GET', `/jobs/${jobId}/results`),
+  setWindowStart: (jobId, spId, start) => request('PUT', `/jobs/${jobId}/set-points/${spId}/window`, { start }),
+};

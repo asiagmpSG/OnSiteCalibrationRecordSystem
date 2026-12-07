@@ -1,0 +1,116 @@
+/**
+ * Styles for the report page. Each .sheet is exactly one A4 page.
+ * On screen the sheets are shown as paper on a grey background;
+ * when printed, only the sheets are printed, one per page.
+ */
+export const reportCss = `
+@page { size: A4; margin: 0; }
+
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+  font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif;
+  font-size: 11pt;
+  color: #000;
+  line-height: 1.35;
+}
+
+.sheet {
+  width: 210mm;
+  height: 296mm;
+  padding: 12mm 20mm 10mm;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+  break-after: page;
+}
+.sheet:last-of-type { break-after: auto; }
+
+.sheet-header { height: 16mm; flex: none; }
+.sheet-header .logo { height: 12mm; }
+
+.sheet-body { flex: 1; min-height: 0; padding-top: 4mm; }
+
+.sheet-footer {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  font-size: 7.5pt;
+  color: #8a8a8a;
+  padding-top: 3mm;
+}
+.sheet-footer .page-no { font-size: 8pt; }
+
+h1 { font-size: 14pt; margin: 0 0 6mm; }
+h2 { font-size: 11pt; margin: 6mm 0 2mm; text-decoration: underline; }
+h3 { font-size: 11pt; margin: 4mm 0 1.5mm; }
+p { margin: 0 0 3mm; text-align: justify; }
+
+.report-no { margin: 0 0 1mm; }
+.spacer { height: 5mm; }
+.report-no b { display: inline-block; min-width: 24mm; }
+
+table.fields { border-collapse: collapse; margin-bottom: 4mm; }
+table.fields td { padding: 0.3mm 0; vertical-align: top; }
+table.fields tr.gap td { height: 4mm; }
+table.fields td.label { width: 42mm; }
+table.fields td.colon { width: 6mm; }
+
+table.grid { width: 100%; border-collapse: collapse; }
+table.grid th, table.grid td { border: 0.6pt solid #000; padding: 1.2mm 2mm; text-align: center; vertical-align: middle; }
+table.grid th { font-weight: normal; }
+
+.results-table { margin-bottom: 3mm; font-size: 10pt; }
+.results-table th, .results-table td { padding: 0.6mm 2mm; }
+.results-table .row-label { width: 26%; }
+
+.data-block { width: 100mm; margin: 6mm 0 0 8mm; }
+.data-caption { text-align: center; font-size: 10pt; margin: 0 0 1mm; }
+table.data { border-collapse: collapse; font-size: 9.5pt; table-layout: fixed; width: 100mm; }
+table.data th, table.data td { border: 0.6pt solid #000; padding: 0.5mm 2mm; text-align: center; }
+table.data th { font-weight: normal; vertical-align: bottom; }
+table.data th:nth-child(1), table.data td:nth-child(1) { width: 22mm; }
+table.data th:nth-child(2), table.data td:nth-child(2) { width: 22mm; }
+/* Summary table: same two column widths, directly under the data table. */
+table.data.summary { width: 44mm; border-top: 0; }
+table.data.summary tr:first-child td { border-top: 0; }
+.hl { background: #ffff00; }
+
+.signatures { display: flex; justify-content: space-between; margin-top: 22mm; }
+.signatures .who { width: 45%; }
+.signatures .name { text-decoration: underline; }
+.sign-off { margin-top: 10mm; }
+.sign-off .name { text-decoration: underline; }
+
+.enquiries { margin-top: 12mm; font-size: 10pt; }
+
+.cert { display: block; max-width: 100%; max-height: 240mm; margin: 0 auto; object-fit: contain; }
+
+/* Screen only: toolbar and warnings */
+.screen-only { font-family: "Segoe UI", Arial, sans-serif; }
+.toolbar {
+  position: sticky; top: 0; z-index: 1;
+  background: #1f2937; color: #fff;
+  padding: 10px 20px;
+  display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+}
+.toolbar button { font-size: 14px; padding: 6px 14px; cursor: pointer; }
+.toolbar .tip { font-size: 13px; opacity: 0.85; }
+.warnings { max-width: 210mm; margin: 12px auto 0; background: #fff7ed; border: 1px solid #f59e0b; padding: 10px 16px; font-size: 13px; }
+.warnings h4 { margin: 0 0 6px; }
+.warnings ul { margin: 0; padding-left: 18px; }
+.no-warnings { max-width: 210mm; margin: 12px auto 0; background: #ecfdf5; border: 1px solid #10b981; padding: 8px 16px; font-size: 13px; }
+
+@media screen {
+  body { background: #d1d5db; }
+  .sheet { margin: 12px auto; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3); }
+}
+
+@media print {
+  .screen-only { display: none !important; }
+}
+`;

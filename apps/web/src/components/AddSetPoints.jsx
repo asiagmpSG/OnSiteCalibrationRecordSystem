@@ -1,0 +1,58 @@
+import { useState } from 'react';
+import { api } from '../api.js';
+import ErrorBox from './ErrorBox.jsx';
+
+/**
+ * Add one set point, or all points of the profile's test
+ * (drying oven Performance Check: 50 / 105 / 300 °C) with the chosen reference.
+ * The reference can be changed per set point afterwards, until data is added.
+ */
+export default function AddSetPoints({ jobId, references, profile, onAdded }) {
+  const [setpoint, setSetpoint] = useState('');
+  const [tolerance, setTolerance] = useState('');
+  const [referenceId, setReferenceId] = useState(references[0]?.id ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function add(points) {
+    setBusy(true);
+    setError('');
+    try {
+      for (const p of points) {
+        await api.addSetPoint(jobId, { setpoint: p.setpoint, tolerance: p.tolerance, referenceId });
+      }
+      setSetpoint('');
+      setTolerance('');
+      await onAdded();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="add-setpoints">
+      <h3>Add set points</h3>
+      <div className="inline wrap">
+        <label>Reference instrument
+          <select value={referenceId} onChange={(e) => setReferenceId(e.target.value)}>
+            {references.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.serialNo})</option>)}
+          </select>
+        </label>
+        <label>Set point (°C)<input value={setpoint} onChange={(e) => setSetpoint(e.target.value)} size={6} /></label>
+        <label>Tolerance (± °C)<input value={tolerance} onChange={(e) => setTolerance(e.target.value)} size={6} /></label>
+        <button type="button" disabled={busy || !setpoint || !tolerance} onClick={() => add([{ setpoint, tolerance }])}>Add</button>
+      </div>
+      <div className="inline wrap">
+        <span className="muted">Or add all points:</span>
+        {Object.entries(profile.tests).map(([key, test]) => (
+          <button key={key} type="button" disabled={busy} onClick={() => add(test.points)}>
+            {test.label} ({test.points.map((p) => `${p.setpoint} ± ${p.tolerance}`).join(', ')} °C)
+          </button>
+        ))}
+      </div>
+      <ErrorBox message={error} />
+    </div>
+  );
+}

@@ -1,0 +1,21 @@
+/**
+ * Small line icons drawn as SVG (no icon library). Size follows the text.
+ * Every icon button also has a title so its meaning shows on hover.
+ */
+const Svg = ({ children }) => (
+  <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {children}
+  </svg>
+);
+
+export const PlusIcon = () => <Svg><path d="M12 5v14M5 12h14" /></Svg>;
+export const TrashIcon = () => <Svg><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></Svg>;
+export const UploadIcon = () => <Svg><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></Svg>;
+export const GridIcon = () => <Svg><rect x="3" y="4" width="18" height="16" rx="1" /><path d="M3 10h18M3 15h18M10 4v16" /></Svg>;
+export const ClockIcon = () => <Svg><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg>;
+export const ClearIcon = () => <Svg><path d="M6 6l12 12M18 6L6 18" /></Svg>;
+export const PencilIcon = () => <Svg><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></Svg>;
+export const CheckIcon = () => <Svg><path d="M5 12l5 5L19 7" /></Svg>;
+export const ArrowLeftIcon = () => <Svg><path d="M19 12H5M11 6l-6 6 6 6" /></Svg>;
+export const ArrowRightIcon = () => <Svg><path d="M5 12h14M13 6l6 6-6 6" /></Svg>;
+export const FileIcon = () => <Svg><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6" /></Svg>;

@@ -1,0 +1,145 @@
+import { useState } from 'react';
+import ErrorBox from './ErrorBox.jsx';
+
+/** Flat form values from a stored job (or empty for a new one). */
+function toForm(job) {
+  return {
+    equipmentId: job?.equipmentId ?? '',
+    reportNo: job?.reportNo ?? '',
+    jobNo: job?.jobNo ?? '',
+    customerName: job?.customer.name ?? '',
+    customerAddress: job?.customer.addressLines.join('\n') ?? '',
+    equipmentName: job?.equipment.name ?? '',
+    equipmentTag: job?.equipment.tag ?? '',
+    manufacturer: job?.equipment.manufacturer ?? '',
+    serialNo: job?.equipment.serialNo ?? '',
+    calibrationDate: job?.calibrationDate ?? '',
+    recalibrationDate: job?.recalibrationDate ?? '',
+    engineer: job?.engineer ?? '',
+    approvingOfficer: job?.approvingOfficer ?? '',
+  };
+}
+
+/** Request body for the server from the form values. */
+function toBody(f) {
+  return {
+    equipmentId: f.equipmentId,
+    reportNo: f.reportNo,
+    jobNo: f.jobNo,
+    customer: { name: f.customerName, addressLines: f.customerAddress.split('\n') },
+    equipment: { name: f.equipmentName, tag: f.equipmentTag, manufacturer: f.manufacturer, serialNo: f.serialNo },
+    calibrationDate: f.calibrationDate,
+    recalibrationDate: f.recalibrationDate,
+    engineer: f.engineer,
+    approvingOfficer: f.approvingOfficer,
+  };
+}
+
+/** Calibration date + 1 year - 1 day (the convention on the MSD reports). Can be changed by hand. */
+function oneYearLess1Day(date) {
+  if (!date) return '';
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y + 1, m - 1, d - 1)).toISOString().slice(0, 10);
+}
+
+/**
+ * Step 1: report details. Choosing the equipment fills in the customer and equipment
+ * fields (still editable). onSave receives only these fields.
+ */
+export default function JobForm({ job, equipment, onSave }) {
+  const [form, setForm] = useState(() => toForm(job));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  // Two-step choice: equipment type (e.g. Drying Oven), then its ID (e.g. DOK55).
+  const types = [...new Set(equipment.map((item) => item.name))].sort();
+  const [type, setType] = useState(() => equipment.find((item) => item.id === job?.equipmentId)?.name ?? (types.length === 1 ? types[0] : ''));
+
+  const update = (changes) => {
+    setForm((f) => ({ ...f, ...changes }));
+    setSaved(false);
+  };
+  const set = (field) => (e) => update({ [field]: e.target.value });
+
+  function chooseEquipment(id) {
+    const item = equipment.find((e) => e.id === id);
+    if (!item) return update({ equipmentId: '' });
+    update({
+      equipmentId: item.id,
+      customerName: item.customer.name,
+      customerAddress: item.customer.addressLines.join('\n'),
+      equipmentName: item.name,
+      equipmentTag: item.tag,
+      manufacturer: item.manufacturer,
+      serialNo: item.serialNo,
+    });
+  }
+
+  function changeCalibrationDate(e) {
+    const calibrationDate = e.target.value;
+    // Follow the calibration date unless the recalibration date was typed in by hand.
+    const followed = !form.recalibrationDate || form.recalibrationDate === oneYearLess1Day(form.calibrationDate);
+    update({ calibrationDate, ...(followed ? { recalibrationDate: oneYearLess1Day(calibrationDate) } : {}) });
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      await onSave(toBody(form));
+      setSaved(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="card" onSubmit={submit}>
+      
+
+      <div className="equipment-pick">
+        <label>
+          Equipment type
+          <select value={type} onChange={(e) => { setType(e.target.value); chooseEquipment(''); }}>
+            <option value="">Choose…</option>
+            {types.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </label>
+        <label>
+          Equipment ID
+          <select value={form.equipmentId} onChange={(e) => chooseEquipment(e.target.value)} disabled={!type}>
+            <option value="">{type ? 'Choose…' : 'Choose the type first'}</option>
+            {equipment.filter((item) => item.name === type).map((item) => (
+              <option key={item.id} value={item.id}>{item.tag}{item.location ? ` · ${item.location}` : ''}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="grid-2">
+        <label>Report No.<input value={form.reportNo} onChange={set('reportNo')} /></label>
+        <label>Job No.<input value={form.jobNo} onChange={set('jobNo')} /></label>
+        <label>Customer *<input value={form.customerName} onChange={set('customerName')} required /></label>
+        <label>Customer address (one line per row)<textarea rows={3} value={form.customerAddress} onChange={set('customerAddress')} /></label>
+        <label>Equipment *<input value={form.equipmentName} onChange={set('equipmentName')} required /></label>
+        <label>Equipment ID / tag<input value={form.equipmentTag} onChange={set('equipmentTag')} /></label>
+        <label>Manufacturer<input value={form.manufacturer} onChange={set('manufacturer')} /></label>
+        <label>Serial number<input value={form.serialNo} onChange={set('serialNo')} /></label>
+        <label>Calibration date<input type="date" value={form.calibrationDate} onChange={changeCalibrationDate} /></label>
+        <label>Recalibration date (calibration date + 1 year − 1 day)<input type="date" value={form.recalibrationDate} onChange={set('recalibrationDate')} /></label>
+        <label>Calibration engineer<input value={form.engineer} onChange={set('engineer')} /></label>
+        <label>Approving officer<input value={form.approvingOfficer} onChange={set('approvingOfficer')} /></label>
+      </div>
+
+      <ErrorBox message={error} />
+      <div className="actions">
+        <span className="spacer" />
+        {saved && <span className="ok">Saved</span>}
+        <button type="submit" className="primary" disabled={saving}>{saving ? 'Saving…' : job ? 'Save & next' : 'Create job & next'}</button>
+      </div>
+    </form>
+  );
+}

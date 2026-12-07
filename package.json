@@ -1,0 +1,21 @@
+{
+  "name": "asiagmp-calibration",
+  "private": true,
+  "type": "module",
+  "description": "Asia GMP on-site calibration and report generation system",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "dev:api": "npm run dev -w @agmp/api",
+    "dev:web": "npm run dev -w @agmp/web",
+    "build": "npm run build -w @agmp/web",
+    "start": "npm run start -w @agmp/api",
+    "demo": "npm run demo:dok55 -w @agmp/api"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

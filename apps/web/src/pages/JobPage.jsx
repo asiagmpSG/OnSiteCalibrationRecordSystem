@@ -1,0 +1,173 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '../api.js';
+import { jobToBody } from '../jobBody.js';
+import ErrorBox from '../components/ErrorBox.jsx';
+import JobForm from '../components/JobForm.jsx';
+import SetPointsStep from '../components/SetPointsStep.jsx';
+import SetPointCard from '../components/SetPointCard.jsx';
+import ReportStep from '../components/ReportStep.jsx';
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from '../components/icons.jsx';
+
+const STEPS = ['Details', 'Set points', 'Readings', 'Report'];
+
+/**
+ * One job, in four steps: 1 Details → 2 Set points → 3 Readings → 4 Report.
+ * The step is part of the address (#/jobs/<id>/<step>), so refreshing keeps it.
+ * jobId null = new job: only step 1 until it is created.
+ */
+export default function JobPage({ jobId, step: stepParam }) {
+  const step = jobId ? Math.min(Math.max(stepParam ?? 1, 1), STEPS.length) : 1;
+  const [job, setJob] = useState(null);
+  const [references, setReferences] = useState([]);
+  const [equipment, setEquipment] = useState(null);
+  const [profiles, setProfiles] = useState([]);
+  const [results, setResults] = useState(null);
+  const [reportText, setReportText] = useState(null);
+  const [activeSp, setActiveSp] = useState(null);
+  const [error, setError] = useState('');
+
+  const reloadJob = useCallback(async () => {
+    if (!jobId) return;
+    try {
+      const [j, r, t] = await Promise.all([api.getJob(jobId), api.getJobResults(jobId), api.reportText(jobId)]);
+      setJob(j);
+      setResults(r.setPoints);
+      setReportText(t);
+    } catch (e) {
+      setError(e.message);
+    }
+  }, [jobId]);
+
+  useEffect(() => {
+    reloadJob();
+    api.listReferences().then(setReferences).catch((e) => setError(e.message));
+    api.listEquipment().then(setEquipment).catch((e) => setError(e.message));
+    api.profiles().then(setProfiles).catch((e) => setError(e.message));
+  }, [reloadJob]);
+
+  const go = (n) => { window.location.hash = `#/jobs/${jobId}/${n}`; };
+
+  /** Save only the given fields; everything else on the job is sent unchanged. */
+  async function saveJob(changes) {
+    const saved = await api.updateJob(jobId, jobToBody(job, changes));
+    setJob(saved);
+    await reloadJob();
+  }
+
+  async function saveDetails(details) {
+    if (jobId) {
+      await saveJob(details);
+      go(2);
+    } else {
+      const created = await api.createJob(details);
+      window.location.hash = `#/jobs/${created.id}/2`;
+    }
+  }
+
+  if (jobId && !job) return error ? <ErrorBox message={error} /> : <p className="muted">Loading…</p>;
+
+  const profile = profiles.find((p) => p.code === (job?.profile ?? 'msd-drying-oven'));
+  const hours = job?.recordingHours ?? (profile ? profile.recording.durationSeconds / 3600 : 3);
+  const done = {
+    1: Boolean(job),
+    2: Boolean(job?.setPoints.length),
+    3: Boolean(results?.length) && results.every((r) => r.ready),
+    4: false,
+  };
+  const sp = job?.setPoints.find((s) => s.id === activeSp) ?? job?.setPoints[0];
+  const spIndex = job ? job.setPoints.indexOf(sp) : -1;
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>
+          {job ? `${job.equipment.name}${job.equipment.tag ? ` ${job.equipment.tag}` : ''}` : 'New job'}
+          {job?.reportNo && <span className="muted"> · Report {job.reportNo}</span>}
+        </h1>
+      </div>
+
+      <nav className="stepper">
+        {STEPS.map((label, i) => {
+          const n = i + 1;
+          return (
+            <button
+              key={label}
+              type="button"
+              className={`step ${n === step ? 'current' : ''} ${done[n] ? 'done' : ''}`}
+              disabled={!jobId}
+              onClick={() => go(n)}
+            >
+              <span className="step-no">{done[n] && n !== step ? <CheckIcon /> : n}</span>
+              {label}
+            </button>
+          );
+        })}
+      </nav>
+
+      <ErrorBox message={error} />
+
+      {step === 1 && equipment !== null && (
+        <JobForm job={job} equipment={equipment} onSave={saveDetails} />
+      )}
+
+      {step === 2 && profile && (
+        <>
+          <SetPointsStep job={job} references={references} profile={profile} onSaveJob={saveJob} onChanged={reloadJob} />
+          <StepNav onBack={() => go(1)} onNext={() => go(3)} nextDisabled={!done[2]} />
+        </>
+      )}
+
+      {step === 3 && profile && (
+        <>
+          {job.setPoints.length === 0 ? (
+            <p className="muted">No set points yet. Add them in step 2.</p>
+          ) : (
+            <>
+              <div className="sp-tabs">
+                {job.setPoints.map((s) => {
+                  const ready = results?.find((r) => r.setPointId === s.id)?.ready;
+                  return (
+                    <button key={s.id} type="button" className={`sp-tab ${s === sp ? 'on' : ''}`} onClick={() => setActiveSp(s.id)}>
+                      {ready && <CheckIcon />} {s.setpoint} °C
+                    </button>
+                  );
+                })}
+              </div>
+              <SetPointCard
+                key={sp.id}
+                jobId={job.id}
+                setPoint={sp}
+                references={references}
+                hours={hours}
+                intervalSeconds={profile.recording.intervalSeconds}
+                onChanged={reloadJob}
+              />
+            </>
+          )}
+          <StepNav
+            onBack={() => go(2)}
+            onNext={spIndex >= 0 && spIndex < job.setPoints.length - 1 ? () => setActiveSp(job.setPoints[spIndex + 1].id) : () => go(4)}
+            nextLabel={spIndex >= 0 && spIndex < job.setPoints.length - 1 ? `Next: ${job.setPoints[spIndex + 1].setpoint} °C` : 'Next'}
+          />
+        </>
+      )}
+
+      {step === 4 && (
+        <>
+          <ReportStep job={job} results={results} reportText={reportText} onSaveJob={saveJob} />
+          <StepNav onBack={() => go(3)} />
+        </>
+      )}
+    </>
+  );
+}
+
+function StepNav({ onBack, onNext, nextLabel = 'Next', nextDisabled = false }) {
+  return (
+    <div className="step-nav">
+      {onBack && <button type="button" onClick={onBack}><ArrowLeftIcon /> Back</button>}
+      <span className="spacer" />
+      {onNext && <button type="button" className="primary" onClick={onNext} disabled={nextDisabled}>{nextLabel} <ArrowRightIcon /></button>}
+    </div>
+  );
+}
