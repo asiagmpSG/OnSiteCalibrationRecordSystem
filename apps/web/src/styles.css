@@ -221,3 +221,7 @@ table.list td.act, table.list th.act { width: 80px; text-align: right; white-spa
 .report-cta { display: flex; align-items: center; gap: 14px; margin: 8px 0 16px; }
 .button.big { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; padding: 10px 20px; }
 .row-between .inline-label { gap: 10px; }
+
+.start-source { margin: 2px 0 4px; gap: 10px; }
+.tag { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.tag.stable, .tag.marker { background: var(--window); color: var(--green-dark); border-color: transparent; }

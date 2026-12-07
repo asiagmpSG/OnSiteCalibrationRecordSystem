@@ -1,4 +1,4 @@
-import { windowFromMarkers, windowFromStart, calculatePoint } from '@agmp/calc-engine';
+import { windowFromMarkers, windowFromStart, findStableStart, calculatePoint } from '@agmp/calc-engine';
 import { getAdapter, dateFromFilename } from '../import/adapters/index.js';
 import { badRequest } from '../../lib/errors.js';
 
@@ -105,6 +105,38 @@ export function recordingSeconds(job, profile) {
  */
 export function windowForStart(job, profile, readings, start) {
   return windowFromStart(readings, start, recordingSeconds(job, profile), profile.recording.intervalSeconds);
+}
+
+/**
+ * The start the application suggests for a set point's window:
+ * the engineer's "(start)" note in the file if there is one, otherwise the point where
+ * the readings have stabilised (end of the warm-up). The engineer can always choose another.
+ *
+ * Returns { stable, start, source, issues }:
+ *   stable  the stabilised point (or null), shown on screen whatever the source
+ *   start   the suggested start (or null when nothing fits: the engineer chooses)
+ *   source  'marker' | 'stable' | null
+ */
+export function autoStart(job, profile, loaded) {
+  const found = findStableStart(loaded.readings, {
+    durationSeconds: recordingSeconds(job, profile),
+    intervalSeconds: profile.recording.intervalSeconds,
+  });
+  if (loaded.suggestedWindow) {
+    return { stable: found.start, start: loaded.suggestedWindow.start, source: 'marker', issues: [] };
+  }
+  return { stable: found.start, start: found.start, source: found.start ? 'stable' : null, issues: found.issues };
+}
+
+/**
+ * Set a set point's window from the suggested start (used when data is added or replaced).
+ * windowSource records where the start came from: 'marker', 'stable' or 'engineer'.
+ */
+export function applyAutoWindow(job, profile, setPoint, loaded) {
+  const auto = autoStart(job, profile, loaded);
+  const found = auto.start ? windowForStart(job, profile, loaded.readings, auto.start) : { window: null };
+  setPoint.window = found.window;
+  setPoint.windowSource = found.window ? auto.source : null;
 }
 
 /** Results of one set point. Not stored: always recalculated from the original data. */

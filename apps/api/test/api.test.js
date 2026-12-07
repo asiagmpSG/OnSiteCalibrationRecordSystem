@@ -109,16 +109,16 @@ describe('job DOK55 end to end', () => {
     expect((await readFile(path.join(dataDir, 'jobs', job.id, 'files', stored[0]))).equals(original)).toBe(true);
   });
 
-  it('needs a window before giving results, then matches the report', async () => {
+  it('starts the window where the readings stabilise, and matches the report', async () => {
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '300', tolerance: '6', referenceId: testo.id })).body;
     const imp = await call('POST', `/jobs/${job.id}/set-points/${sp.id}/file`, await fileForm('file', '261204 300 deg.csv'));
     expect(imp.body.import.channel).toBe('°C TC [498]');
     expect(imp.body.import.issues.map((i) => i.code)).toContain('count_mismatch');
+    // No (start) note in a testo file: the start is the first reading after the warm-up (299.1 → 302.4),
+    // the same start the engineer chose for the issued DOK55 report.
+    expect(imp.body.setPoint.window).toEqual({ start: '2026-12-04T11:39:12', end: '2026-12-04T14:39:12' });
+    expect(imp.body.setPoint.windowSource).toBe('stable');
 
-    const before = await call('GET', `/jobs/${job.id}/set-points/${sp.id}/results`);
-    expect(before.body.ready).toBe(false);
-
-    await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-04T11:39:12', end: '2026-12-04T14:39:12' });
     const after = await call('GET', `/jobs/${job.id}/set-points/${sp.id}/results`);
     expect(after.body.ready).toBe(true);
     expect(after.body.readingCount).toBe(19);
@@ -197,9 +197,58 @@ describe('recording duration: 3 or 4 hours', () => {
     expect(text.methodParagraphs[2]).toContain('for 4 hours');
   });
 
+  it('clears a window that no longer fits when the job changes to 4 h, and fills it again at 3 h', async () => {
+    const ref = (await call('POST', '/references', { name: 'testo', serialNo: 'S-4h-b', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'testo440-csv', channel: '°C TC [498]' })).body;
+    const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
+    const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '300', tolerance: '6', referenceId: ref.id })).body;
+    await call('POST', `/jobs/${job.id}/set-points/${sp.id}/file`, await fileForm('file', '261204 300 deg.csv'));
+
+    // 11:39:12 + 4 h is after the last reading (14:49:12).
+    const four = await call('PUT', `/jobs/${job.id}`, { ...job, recordingHours: 4 });
+    expect(four.body.setPoints[0].window).toBe(null);
+    const readings = (await call('GET', `/jobs/${job.id}/set-points/${sp.id}/readings`)).body;
+    expect(readings.autoStart.start).toBe(null);
+    expect(readings.autoStart.issues[0].code).toBe('stable_start_not_found');
+
+    const three = await call('PUT', `/jobs/${job.id}`, { ...job, recordingHours: 3 });
+    expect(three.body.setPoints[0].window).toEqual({ start: '2026-12-04T11:39:12', end: '2026-12-04T14:39:12' });
+    expect(three.body.setPoints[0].windowSource).toBe('stable');
+  });
+
   it('only accepts the profile options', async () => {
     const res = await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' }, recordingHours: 5 });
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/3, 4/);
+  });
+});
+
+describe('automatic start of the recording window', () => {
+  it('uses the (start) note first, shows the stable point too, and records the engineer\'s own choice', async () => {
+    const ref = (await call('POST', '/references', { name: 'AccuMac', serialNo: 'S-auto', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'accumac-txt' })).body;
+    const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
+    const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '50', tolerance: '2', referenceId: ref.id })).body;
+    const up = await call('POST', `/jobs/${job.id}/set-points/${sp.id}/file`, await fileForm('file', '261203 50 deg.txt'));
+    expect(up.body.setPoint.window.start).toBe('2026-12-03T11:37:14');
+    expect(up.body.setPoint.windowSource).toBe('marker');
+
+    const readings = (await call('GET', `/jobs/${job.id}/set-points/${sp.id}/readings`)).body;
+    // First reading after the warm-up jump 48.41 → 49.77.
+    expect(readings.autoStart).toMatchObject({ stable: '2026-12-03T11:17:13', start: '2026-12-03T11:37:14', source: 'marker' });
+
+    const stable = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-03T11:17:13' });
+    expect(stable.body.windowSource).toBe('stable');
+    const own = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-03T11:27:13' });
+    expect(own.body.windowSource).toBe('engineer');
+  });
+
+  it('leaves the start to the engineer when the typed readings are too short', async () => {
+    const ref = (await call('POST', '/references', { name: 'Manual', serialNo: 'S-man', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'manual' })).body;
+    const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
+    const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '50', tolerance: '2', referenceId: ref.id })).body;
+    const rows = [['10:00', '48.0'], ['10:10', '49.9'], ['10:20', '50.0'], ['10:30', '50.0']].map(([time, value]) => ({ time, value }));
+    const res = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/manual`, { recordingDate: '2026-12-01', rows });
+    expect(res.body.setPoint.window).toBe(null);
+    const results = (await call('GET', `/jobs/${job.id}/set-points/${sp.id}/results`)).body;
+    expect(results.ready).toBe(false);
   });
 });

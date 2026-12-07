@@ -48,9 +48,11 @@ Typical order for a new job:
    - **3 Readings**, one set point at a time (tabs at the top):
      **upload** the instrument file, or **Type readings** for a spreadsheet-style grid
      (Enter adds a row 10 minutes on, paste time + reading from Excel, **Seconds** shows hh:mm:ss).
-     Then pick where the recording **starts** from the list; the end is set to the reading closest to
-     3 (or 4) hours later. A file with a (start) note is started there automatically.
-     An error shows if the recording is too short.
+     The recording **start** is set automatically: from the (start) note in the file if there is one,
+     otherwise at the first stable reading after the warm-up (the reading right after the last big jump).
+     The end is the reading closest to 3 (or 4) hours later. You can always pick another start from the list;
+     **Use stable point** goes back to the automatic one. If the readings are too messy or too short,
+     no start is chosen and you pick it yourself.
    - **4 Report**: the results of all set points, anything to check, and the method and results text.
      The text is written automatically; it says "within ± … °C" only when every reading is within tolerance.
      **Edit text** to write your own, **Use generated text** to go back.
@@ -162,3 +164,4 @@ apps/web/                    Screens (React + Vite)
 | 4 | Screens: jobs, job + set points, reference instruments | Done |
 | 5 | Equipment register + autofill, generated method/results text, typed window, °C, font | Done |
 | 6 | Job in four steps, 3 h / 4 h recording, window chosen by its start | Done |
+| 7 | Report layout as issued (cover sign-offs at bottom, full-width data tables); automatic start at the stable point | Done |

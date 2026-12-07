@@ -6,7 +6,7 @@ import { dateFromFilename, getAdapter } from '../import/adapters/index.js';
 import { profiles } from '../../profiles/drying-oven.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import * as v from '../../lib/validate.js';
-import { parseFile, loadSetPointReadings, setPointResults, recordingSeconds, windowForStart } from './readings.js';
+import { parseFile, loadSetPointReadings, setPointResults, recordingSeconds, windowForStart, autoStart, applyAutoWindow } from './readings.js';
 
 /** Job fields for the report, read from a request body. */
 function readJobFields(body) {
@@ -113,10 +113,17 @@ export function jobRoutes(store, { maxUploadBytes }) {
     // A new 3 h / 4 h choice moves the end of every window that has been set.
     if (durationChanged) {
       for (const setPoint of job.setPoints) {
-        if (!setPoint.window || !setPoint.data) continue;
+        if (!setPoint.data) continue;
         const reference = await loadReference(setPoint.referenceId);
         const loaded = await loadSetPointReadings(store, job, setPoint, reference);
-        setPoint.window = windowForStart(job, profiles[job.profile], loaded.readings, setPoint.window.start).window;
+        if (setPoint.window) {
+          // Same start, new end. If the recording is too short for the new duration, the window is cleared.
+          setPoint.window = windowForStart(job, profiles[job.profile], loaded.readings, setPoint.window.start).window;
+          if (!setPoint.window) setPoint.windowSource = null;
+        } else {
+          // No window yet (e.g. too short for 4 h): try the suggested start again.
+          applyAutoWindow(job, profiles[job.profile], setPoint, loaded);
+        }
       }
     }
     res.json(await saveJob(job));
@@ -185,10 +192,8 @@ export function jobRoutes(store, { maxUploadBytes }) {
     setPoint.data = { kind: 'file', format: reference.importFormat, recordingDate, ...saved };
 
     const loaded = await loadSetPointReadings(store, job, setPoint, reference);
-    // Start taken from the engineer's "(start)" note in the file, if any; end from the duration.
-    setPoint.window = loaded.suggestedWindow
-      ? windowForStart(job, profiles[job.profile], loaded.readings, loaded.suggestedWindow.start).window
-      : null;
+    // Start: the "(start)" note in the file, else where the readings stabilise; end from the duration.
+    applyAutoWindow(job, profiles[job.profile], setPoint, loaded);
     await saveJob(job);
     res.status(201).json({ setPoint, import: summariseImport(loaded) });
   });
@@ -205,9 +210,9 @@ export function jobRoutes(store, { maxUploadBytes }) {
       rows: rows.map((r) => ({ time: String(r?.time ?? '').trim(), value: String(r?.value ?? '').trim() })),
       enteredAt: new Date().toISOString(),
     };
-    setPoint.window = null;
     const reference = await loadReference(setPoint.referenceId);
     const loaded = await loadSetPointReadings(store, job, setPoint, reference);
+    applyAutoWindow(job, profiles[job.profile], setPoint, loaded);
     await saveJob(job);
     res.json({ setPoint, import: summariseImport(loaded) });
   });
@@ -218,7 +223,13 @@ export function jobRoutes(store, { maxUploadBytes }) {
     const reference = await loadReference(setPoint.referenceId);
     const loaded = await loadSetPointReadings(store, job, setPoint, reference);
     if (!loaded) throw badRequest('No data yet for this set point.');
-    res.json({ ...summariseImport(loaded), window: setPoint.window, readings: loaded.readings });
+    res.json({
+      ...summariseImport(loaded),
+      window: setPoint.window,
+      windowSource: setPoint.windowSource ?? null,
+      autoStart: autoStart(job, profiles[job.profile], loaded),
+      readings: loaded.readings,
+    });
   });
 
   // ---- Window ----
@@ -232,6 +243,7 @@ export function jobRoutes(store, { maxUploadBytes }) {
     const setPoint = findSetPoint(job, req.params.spId);
     const start = v.timestamp(req.body, 'start');
     let window;
+    let auto = null;
     if (req.body?.end) {
       window = { start, end: v.timestamp(req.body, 'end') };
       if (toSeconds(window.end) < toSeconds(window.start)) throw badRequest('The window end is before its start.');
@@ -242,8 +254,13 @@ export function jobRoutes(store, { maxUploadBytes }) {
       const found = windowForStart(job, profiles[job.profile], loaded.readings, start);
       if (!found.window) throw badRequest(found.issues[0].message);
       window = found.window;
+      auto = autoStart(job, profiles[job.profile], loaded);
     }
     setPoint.window = window;
+    // Keep track of where the start came from: the suggestion, or the engineer's own choice.
+    if (auto && start === auto.start) setPoint.windowSource = auto.source;
+    else if (auto && start === auto.stable) setPoint.windowSource = 'stable';
+    else setPoint.windowSource = 'engineer';
     await saveJob(job);
     res.json(setPoint);
   });

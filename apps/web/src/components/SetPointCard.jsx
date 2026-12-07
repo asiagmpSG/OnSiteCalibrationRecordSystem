@@ -42,6 +42,7 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
 
   const data = setPoint.data;
   const timed = readings?.readings.filter((r) => r.timestamp) ?? [];
+  const auto = readings?.autoStart;
 
   return (
     <div className="setpoint">
@@ -88,7 +89,9 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
                 <option value="">Choose the first stable reading…</option>
                 {timed.map((r) => (
                   <option key={`${r.sourceRow}-${r.timestamp}`} value={r.timestamp}>
-                    {formatDateTime(r.timestamp)} · {r.value ?? r.rawText}{r.marker === 'start' ? ' (start note)' : ''}
+                    {formatDateTime(r.timestamp)} · {r.value ?? r.rawText}
+                    {r.timestamp === auto?.stable ? ' (stable)' : ''}
+                    {r.marker === 'start' ? ' (start note)' : ''}
                   </option>
                 ))}
               </select>
@@ -100,10 +103,16 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
               </p>
             )}
           </div>
-          <p className="muted small">
-            The end is the reading closest to {hours} hours after the start.
-            {readings.suggestedWindow && ' The start was taken from the (start) note in the file.'}
-          </p>
+          <div className="inline wrap start-source">
+            {setPoint.window && SOURCE[setPoint.windowSource] && <span className={`tag ${setPoint.windowSource}`}>{SOURCE[setPoint.windowSource]}</span>}
+            {auto?.stable && setPoint.window?.start !== auto.stable && (
+              <button type="button" className="small" onClick={() => run(() => api.setWindowStart(jobId, setPoint.id, auto.stable))}>
+                Use stable point ({formatDateTime(auto.stable)})
+              </button>
+            )}
+            <span className="muted small">The end is the reading closest to {hours} hours after the start. You can choose any start from the list.</span>
+          </div>
+          {!setPoint.window && auto?.issues.length > 0 && <IssueList issues={auto.issues} />}
           <details className="all-readings">
             <summary>Show all {readings.readingCount} readings</summary>
             <ReadingsTable readings={readings.readings} window={setPoint.window} />
@@ -131,6 +140,13 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
     </div>
   );
 }
+
+/** Where the window start came from. */
+const SOURCE = {
+  stable: 'Auto: first stable reading after the warm-up',
+  marker: 'From the (start) note in the file',
+  engineer: 'Chosen by you',
+};
 
 function Figure({ label, value, note }) {
   return (
