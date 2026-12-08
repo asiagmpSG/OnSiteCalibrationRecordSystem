@@ -63,16 +63,21 @@ describe('employees and signing', () => {
 
   it('shows "Click to sign" boxes on screen only, and signs', async () => {
     let html = (await call('GET', `/jobs/${job.id}/report`)).body;
-    expect(html).toContain('class="screen-only sign-box" data-sign="engineer">Click to sign as Aung Kaung Khant');
+    expect(html).toContain('class="screen-only sign-box" data-sign="engineer">');
+    expect(html).toContain('<b>Click to sign</b><span>Aung Kaung Khant</span>');
     expect(html).toContain('Hubert Tan has no signature image yet');
 
     expect((await call('POST', `/jobs/${job.id}/signatures/approvingOfficer`)).status).toBe(400);
     const signed = await call('POST', `/jobs/${job.id}/signatures/engineer`);
     expect(signed.body.signatures.engineer.employeeId).toBe(engineer.id);
 
+    const listed = (await call('GET', '/jobs')).body.find((j) => j.id === job.id);
+    expect(listed.signed).toEqual({ engineer: true, approvingOfficer: false });
+    expect(listed).toHaveProperty('equipmentId');
+    expect(listed).toHaveProperty('recalibrationDate');
     html = (await call('GET', `/jobs/${job.id}/report`)).body;
     expect(html).toMatch(/<img class="sig" src="\/api\/employees\/emp-[\w-]+\/signatures\/[^"]+"/);
-    expect(html).not.toContain('Click to sign as Aung Kaung Khant');
+    expect(html).not.toContain('<b>Click to sign</b><span>Aung Kaung Khant</span>');
   });
 
   it('clears a signature when the job gets a different engineer, and can be removed', async () => {
@@ -83,5 +88,18 @@ describe('employees and signing', () => {
     await call('POST', `/jobs/${job.id}/signatures/engineer`);
     const removed = (await call('DELETE', `/jobs/${job.id}/signatures/engineer`)).body;
     expect(removed.signatures.engineer).toBeUndefined();
+  });
+
+  it('edits an employee: unsigned reports print the new name, signed ones keep theirs', async () => {
+    const edited = (await call('PUT', `/employees/${officer.id}`, { name: 'Hubert Tan', reportName: 'Hubert T.' })).body;
+    expect(edited.reportName).toBe('Hubert T.');
+    let html = (await call('GET', `/jobs/${job.id}/report`)).body;
+    expect(html).toContain('<div class="name">Hubert T.</div>');
+
+    await call('POST', `/jobs/${job.id}/signatures/engineer`);
+    await call('PUT', `/employees/${engineer.id}`, { name: 'Aung Kaung Khant', reportName: 'A. K. Khant' });
+    html = (await call('GET', `/jobs/${job.id}/report`)).body;
+    expect(html).toContain('<div class="name">Aung Kaung Khant</div>');
+    expect(html).not.toContain('A. K. Khant');
   });
 });

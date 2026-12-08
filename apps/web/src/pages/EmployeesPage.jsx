@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import ErrorBox from '../components/ErrorBox.jsx';
-import { PlusIcon, UploadIcon } from '../components/icons.jsx';
+import { PlusIcon, UploadIcon, PencilIcon } from '../components/icons.jsx';
 
 /**
  * Employees who can be a job's calibration engineer or approving officer:
@@ -56,17 +56,7 @@ export default function EmployeesPage() {
             <thead><tr><th>Name</th><th>Name on report / certificate</th><th>Signature</th><th /></tr></thead>
             <tbody>
               {employees.map((e) => (
-                <tr key={e.id}>
-                  <td className="strong">{e.name}</td>
-                  <td>{e.reportName}</td>
-                  <td>{e.signature ? <img className="signature-thumb" src={api.signatureUrl(e)} alt={`Signature of ${e.name}`} /> : <span className="muted">No signature yet</span>}</td>
-                  <td className="act">
-                    <label className="button small with-icon file-button">
-                      <UploadIcon /> {e.signature ? 'Replace signature' : 'Upload signature'}
-                      <input type="file" accept="image/png,image/jpeg" onChange={(ev) => ev.target.files[0] && run(() => api.uploadSignature(e.id, ev.target.files[0]))} />
-                    </label>
-                  </td>
-                </tr>
+                <EmployeeRow key={e.id} employee={e} run={run} />
               ))}
             </tbody>
           </table>
@@ -117,3 +107,52 @@ function AddEmployee({ onAdd, onCancel }) {
     </form>
   );
 }
+
+/**
+ * One employee. "Edit" changes the name and the name on report; reports not signed yet
+ * print the new name, signed ones keep the name they were signed under.
+ */
+function EmployeeRow({ employee: e, run }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(e.name);
+  const [reportName, setReportName] = useState(e.reportName);
+
+  async function save(event) {
+    event.preventDefault();
+    if (await run(() => api.updateEmployee(e.id, { name, reportName }))) setEditing(false);
+  }
+
+  return (
+    <tr>
+      {editing ? (
+        <>
+          <td><input aria-label="Name" value={name} required onChange={(ev) => setName(ev.target.value)} form={`edit-${e.id}`} /></td>
+          <td><input aria-label="Name on report / certificate" value={reportName} required onChange={(ev) => setReportName(ev.target.value)} form={`edit-${e.id}`} /></td>
+        </>
+      ) : (
+        <>
+          <td className="strong">{e.name}</td>
+          <td>{e.reportName}</td>
+        </>
+      )}
+      <td>{e.signature ? <img className="signature-thumb" src={api.signatureUrl(e)} alt={`Signature of ${e.name}`} /> : <span className="muted">No signature yet</span>}</td>
+      <td className="act">
+        {editing ? (
+          <form id={`edit-${e.id}`} className="row-actions" onSubmit={save}>
+            <button type="button" className="small" onClick={() => { setEditing(false); setName(e.name); setReportName(e.reportName); }}>Cancel</button>
+            <button type="submit" className="small primary">Save</button>
+          </form>
+        ) : (
+          <div className="row-actions">
+            <button type="button" className="small with-icon" onClick={() => setEditing(true)}><PencilIcon /> Edit</button>
+            <label className="button small with-icon file-button">
+              <UploadIcon /> {e.signature ? 'Replace signature' : 'Upload signature'}
+              <input type="file" accept="image/png,image/jpeg" onChange={(ev) => ev.target.files[0] && run(() => api.uploadSignature(e.id, ev.target.files[0]))} />
+            </label>
+          </div>
+        )}
+      </td>
+    </tr>
+  );
+}
+

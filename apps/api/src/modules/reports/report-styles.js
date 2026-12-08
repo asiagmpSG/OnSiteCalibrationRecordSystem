@@ -111,9 +111,18 @@ table.data.summary td:nth-child(2) { width: 79.4%; }
 .warnings ul { margin: 0; padding-left: 18px; }
 .no-warnings { max-width: 210mm; margin: 12px auto 0; background: #ecfdf5; border: 1px solid #10b981; padding: 8px 16px; font-size: 13px; }
 
-.sign-box { width: 60mm; height: 14mm; border: 1.5px dashed #0f8a3c; border-radius: 4px; background: #f0fdf4; color: #0b6b2e; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 6px; }
-.sign-box:hover { background: #dcfce7; }
-.sign-box.off { border-color: #9ca3af; background: #f9fafb; color: #4b5563; cursor: default; }
+.sign-box {
+  width: 46mm; height: 15mm; box-sizing: border-box;
+  display: flex; align-items: center; gap: 10px; padding: 0 12px;
+  border: 1.5px dashed #0f8a3c; border-radius: 8px; background: #f0fdf4; color: #0b6b2e;
+  font-family: "Segoe UI", Arial, sans-serif; font-size: 12px; line-height: 1.25; text-align: left; cursor: pointer;
+}
+.sign-box svg { flex: none; }
+.sign-text { display: flex; flex-direction: column; min-width: 0; }
+.sign-text b { font-weight: 600; font-size: 12.5px; }
+.sign-text span { font-size: 11px; color: #166534; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sign-box:hover { background: #dcfce7; border-style: solid; }
+.sign-box.off { border-color: #9ca3af; background: #f9fafb; color: #4b5563; cursor: default; font-size: 11px; width: 60mm; }
 .sig-remove { position: absolute; right: 0; top: 0; font-size: 11px; background: none; border: 0; color: #b91c1c; text-decoration: underline; cursor: pointer; padding: 0; white-space: nowrap; }
 
 @media screen {

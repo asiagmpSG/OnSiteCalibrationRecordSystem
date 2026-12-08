@@ -79,7 +79,9 @@ function signatureSlot(signers, role) {
       + `<button type="button" class="screen-only sig-remove" data-sign="${role}" data-action="remove">Remove signature</button></div>`;
   }
   if (s.cannotSign) return `<div class="sig-slot"><div class="screen-only sign-box off">${esc(s.cannotSign)}</div></div>`;
-  return `<div class="sig-slot"><button type="button" class="screen-only sign-box" data-sign="${role}">Click to sign as ${esc(s.name)}</button></div>`;
+  return `<div class="sig-slot"><button type="button" class="screen-only sign-box" data-sign="${role}">`
+    + '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>'
+    + `<span class="sign-text"><b>Click to sign</b><span>${esc(s.name)}</span></span></button></div>`;
 }
 
 /** Signing: click a box (or "Remove signature"), the server records it, the page reloads. */
@@ -144,8 +146,8 @@ ${fieldRows([
 
 <div class="cover-bottom">
 <div class="signatures">
-  <div class="who">${signatureSlot(signers, 'engineer')}<div class="name">${esc(job.engineer)}</div><div>Calibration Engineer</div></div>
-  <div class="who">${signatureSlot(signers, 'approvingOfficer')}<div class="name">${esc(job.approvingOfficer)}</div><div>Approving Officer</div><div>${esc(company.shortName)}</div></div>
+  <div class="who">${signatureSlot(signers, 'engineer')}<div class="name">${esc(signers?.engineer?.name ?? job.engineer)}</div><div>Calibration Engineer</div></div>
+  <div class="who">${signatureSlot(signers, 'approvingOfficer')}<div class="name">${esc(signers?.approvingOfficer?.name ?? job.approvingOfficer)}</div><div>Approving Officer</div><div>${esc(company.shortName)}</div></div>
 </div>
 
 <p class="enquiries">For further enquiries, please contact the officer at Tel: ${esc(company.tel)} or Email: ${esc(company.email)}</p>
@@ -172,7 +174,7 @@ function resultTable({ setPoint, result }) {
 function resultsSheets(data) {
   const { job, references, setPoints, methodParagraphs, resultsParagraphs, signers } = data;
   const header = `<p class="report-no"><b>Report No.:</b> ${esc(job.reportNo)}</p>`;
-  const signOff = `<div class="sign-off">${signatureSlot(signers, 'engineer')}<div class="name">${esc(job.engineer)}</div><div>Calibration Engineer</div></div>`;
+  const signOff = `<div class="sign-off">${signatureSlot(signers, 'engineer')}<div class="name">${esc(signers?.engineer?.name ?? job.engineer)}</div><div>Calibration Engineer</div></div>`;
 
   const chunks = [];
   for (let i = 0; i < Math.max(setPoints.length, 1); i += RESULTS_PER_SHEET) chunks.push(setPoints.slice(i, i + RESULTS_PER_SHEET));

@@ -2,18 +2,24 @@ import { useEffect, useState } from 'react';
 import JobsPage from './pages/JobsPage.jsx';
 import JobPage from './pages/JobPage.jsx';
 import ReferencesPage from './pages/ReferencesPage.jsx';
-import EquipmentPage from './pages/EquipmentPage.jsx';
+import HomePage from './pages/HomePage.jsx';
+import CustomersPage from './pages/CustomersPage.jsx';
+import UnitPage from './pages/UnitPage.jsx';
 import EmployeesPage from './pages/EmployeesPage.jsx';
-import { JobsIcon, EquipmentIcon, ThermometerIcon, PeopleIcon } from './components/icons.jsx';
+import { HomeIcon, BuildingIcon, JobsIcon, ThermometerIcon, PeopleIcon } from './components/icons.jsx';
 
 /**
  * Page switching by the part of the address after "#":
- *   #/                jobs list
- *   #/jobs/new        new job
- *   #/jobs/<id>/<n>   one job, at step n (1 Details, 2 Set points, 3 Readings, 4 Report)
- *   #/equipment       equipment register
- *   #/references      reference instruments
- *   #/employees       employees (engineers, approving officers) and their signatures
+ *   #/                          home
+ *   #/customers                 customers ("#/customers/new" adds one)
+ *   #/customers/<name>          one customer: equipment types
+ *   #/customers/<name>/<type>   the units of one type (e.g. drying ovens)
+ *   #/equipment/<id>            one unit: details, status, history
+ *   #/jobs                      jobs list
+ *   #/jobs/new                  new job ("?equipment=<id>" chooses the unit)
+ *   #/jobs/<id>/<n>             one job, at step n (1 Details, 2 Set points, 3 Readings, 4 Report)
+ *   #/references                reference instruments
+ *   #/employees                 employees (engineers, approving officers) and their signatures
  * No routing library needed for a few pages.
  */
 function useHashPath() {
@@ -28,17 +34,30 @@ function useHashPath() {
 }
 
 export default function App() {
-  const path = useHashPath();
+  const fullPath = useHashPath();
+  const [path, query = ''] = fullPath.split('?');
+  const params = new URLSearchParams(query);
   const jobMatch = path.match(/^\/jobs\/([\w-]+)(?:\/(\d))?$/);
+  const customerMatch = path.match(/^\/customers\/([^/]+)(?:\/([^/]+))?$/);
+  const unitMatch = path.match(/^\/equipment\/([\w-]+)$/);
 
   let page;
   if (path === '/references') page = <ReferencesPage />;
-  else if (path === '/equipment') page = <EquipmentPage />;
   else if (path === '/employees') page = <EmployeesPage />;
-  else if (jobMatch) page = <JobPage key={jobMatch[1]} jobId={jobMatch[1] === 'new' ? null : jobMatch[1]} step={jobMatch[2] ? Number(jobMatch[2]) : 1} />;
-  else page = <JobsPage />;
+  else if (path === '/jobs') page = <JobsPage />;
+  else if (path === '/customers' || path === '/equipment') page = <CustomersPage key="all" />;
+  else if (path === '/customers/new') page = <CustomersPage key="new" adding />;
+  else if (customerMatch) {
+    const customer = decodeURIComponent(customerMatch[1]);
+    const type = customerMatch[2] ? decodeURIComponent(customerMatch[2]) : null;
+    page = <CustomersPage key={`${customer}/${type}`} customer={customer} type={type} />;
+  } else if (unitMatch) page = <UnitPage key={unitMatch[1]} id={unitMatch[1]} />;
+  else if (jobMatch) {
+    page = <JobPage key={fullPath} jobId={jobMatch[1] === 'new' ? null : jobMatch[1]} step={jobMatch[2] ? Number(jobMatch[2]) : 1} presetEquipmentId={params.get('equipment')} />;
+  } else page = <HomePage />;
 
-  const jobsActive = path === '/' || Boolean(jobMatch);
+  const customersActive = path.startsWith('/customers') || path.startsWith('/equipment');
+  const jobsActive = path === '/jobs' || Boolean(jobMatch);
   return (
     <div className="shell">
       <nav className="sidebar" aria-label="Main">
@@ -46,8 +65,9 @@ export default function App() {
           <img src="/api/assets/agmp-logo.png" alt="Asia GMP" />
           <span>On-site<br />Calibration</span>
         </a>
-        <a href="#/" className={`side-link ${jobsActive ? 'active' : ''}`}><JobsIcon /> Jobs</a>
-        <a href="#/equipment" className={`side-link ${path === '/equipment' ? 'active' : ''}`}><EquipmentIcon /> Equipment</a>
+        <a href="#/" className={`side-link ${path === '/' ? 'active' : ''}`}><HomeIcon /> Home</a>
+        <a href="#/customers" className={`side-link ${customersActive ? 'active' : ''}`}><BuildingIcon /> Customers</a>
+        <a href="#/jobs" className={`side-link ${jobsActive ? 'active' : ''}`}><JobsIcon /> Jobs</a>
         <a href="#/references" className={`side-link ${path === '/references' ? 'active' : ''}`}><ThermometerIcon /> Reference instruments</a>
         <a href="#/employees" className={`side-link ${path === '/employees' ? 'active' : ''}`}><PeopleIcon /> Employees</a>
         <div className="sidebar-foot">Prototype · data saved on this computer</div>

@@ -3,26 +3,15 @@ import { api } from '../api.js';
 import { formatDate } from '../format.js';
 import ErrorBox from '../components/ErrorBox.jsx';
 import { PlusIcon, SearchIcon } from '../components/icons.jsx';
-
-/**
- * Where a job is, from the counts the server sends (display only):
- * step reached, status label and the four progress segments
- * (Details, Set points, Readings, Report).
- */
-function jobState(job) {
-  const { setPoints = 0, withWindow = 0 } = job.progress ?? {};
-  if (setPoints === 0) return { key: 'progress', step: 2, label: 'Set points needed', segments: ['done', 'todo', 'todo', 'todo'] };
-  if (withWindow < setPoints) {
-    return { key: 'progress', step: 3, label: `Readings ${withWindow} of ${setPoints}`, segments: ['done', 'done', withWindow > 0 ? 'part' : 'todo', 'todo'] };
-  }
-  return { key: 'ready', step: 4, label: 'Ready to issue', segments: ['done', 'done', 'done', 'done'] };
-}
+import { jobState } from '../status.js';
 
 const FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'progress', label: 'In progress' },
-  { key: 'ready', label: 'Ready to issue' },
+  { key: 'signature', label: 'Waiting for signature' },
+  { key: 'done', label: 'Signed' },
 ];
+const STATUS_CLASS = { progress: 'progress', signature: 'signature', done: 'calibrated' };
 
 export default function JobsPage() {
   const [jobs, setJobs] = useState(null);
@@ -92,7 +81,7 @@ export default function JobsPage() {
                       {state.segments.map((seg, i) => <span key={i} className={seg} />)}
                     </div>
                   </td>
-                  <td><span className={`status ${state.key}`}>{state.label}</span></td>
+                  <td><span className={`status ${STATUS_CLASS[state.key]}`}>{state.label}</span></td>
                 </tr>
               ))}
               {shown.length === 0 && <tr><td colSpan={6} className="muted">No jobs match.</td></tr>}

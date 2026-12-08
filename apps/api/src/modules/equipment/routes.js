@@ -15,6 +15,8 @@ function readEquipmentFields(body) {
     customer: {
       name: v.text(body?.customer ?? {}, 'name', { required: true }),
       addressLines: v.lines(body?.customer ?? {}, 'addressLines'),
+      // Customer contact email (optional; for sending reports later).
+      email: v.text(body?.customer ?? {}, 'email'),
     },
     name: v.text(body, 'name', { required: true }),
     tag: v.text(body, 'tag', { required: true }),

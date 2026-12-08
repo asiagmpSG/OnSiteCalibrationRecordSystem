@@ -9,6 +9,7 @@ function toForm(job) {
     jobNo: job?.jobNo ?? '',
     customerName: job?.customer.name ?? '',
     customerAddress: job?.customer.addressLines.join('\n') ?? '',
+    customerEmail: job?.customer.email ?? '',
     equipmentName: job?.equipment.name ?? '',
     equipmentTag: job?.equipment.tag ?? '',
     manufacturer: job?.equipment.manufacturer ?? '',
@@ -28,7 +29,7 @@ function toBody(f) {
     equipmentId: f.equipmentId,
     reportNo: f.reportNo,
     jobNo: f.jobNo,
-    customer: { name: f.customerName, addressLines: f.customerAddress.split('\n') },
+    customer: { name: f.customerName, addressLines: f.customerAddress.split('\n'), email: f.customerEmail },
     equipment: { name: f.equipmentName, tag: f.equipmentTag, manufacturer: f.manufacturer, serialNo: f.serialNo },
     calibrationDate: f.calibrationDate,
     recalibrationDate: f.recalibrationDate,
@@ -37,6 +38,20 @@ function toBody(f) {
     approvingOfficer: f.approvingOfficer,
     engineerId: f.engineerId,
     approvingOfficerId: f.approvingOfficerId,
+  };
+}
+
+/** Form fields filled in from a unit of the equipment register. */
+function equipmentFields(item) {
+  return {
+    equipmentId: item.id,
+    customerName: item.customer.name,
+    customerAddress: item.customer.addressLines.join('\n'),
+    customerEmail: item.customer.email ?? '',
+    equipmentName: item.name,
+    equipmentTag: item.tag,
+    manufacturer: item.manufacturer,
+    serialNo: item.serialNo,
   };
 }
 
@@ -51,14 +66,16 @@ function oneYearLess1Day(date) {
  * Step 1: report details. Choosing the equipment fills in the customer and equipment
  * fields (still editable). onSave receives only these fields.
  */
-export default function JobForm({ job, equipment, employees = [], onSave }) {
-  const [form, setForm] = useState(() => toForm(job));
+export default function JobForm({ job, equipment, employees = [], presetEquipmentId = null, onSave }) {
+  // "New job for DOK55" (from the unit's page) starts with that unit chosen.
+  const preset = !job && presetEquipmentId ? equipment.find((e) => e.id === presetEquipmentId) : null;
+  const [form, setForm] = useState(() => ({ ...toForm(job), ...(preset ? equipmentFields(preset) : {}) }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   // Two-step choice: equipment type (e.g. Drying Oven), then its ID (e.g. DOK55).
   const types = [...new Set(equipment.map((item) => item.name))].sort();
-  const [type, setType] = useState(() => equipment.find((item) => item.id === job?.equipmentId)?.name ?? (types.length === 1 ? types[0] : ''));
+  const [type, setType] = useState(() => equipment.find((item) => item.id === (job?.equipmentId ?? preset?.id))?.name ?? (types.length === 1 ? types[0] : ''));
 
   const update = (changes) => {
     setForm((f) => ({ ...f, ...changes }));
@@ -69,15 +86,7 @@ export default function JobForm({ job, equipment, employees = [], onSave }) {
   function chooseEquipment(id) {
     const item = equipment.find((e) => e.id === id);
     if (!item) return update({ equipmentId: '' });
-    update({
-      equipmentId: item.id,
-      customerName: item.customer.name,
-      customerAddress: item.customer.addressLines.join('\n'),
-      equipmentName: item.name,
-      equipmentTag: item.tag,
-      manufacturer: item.manufacturer,
-      serialNo: item.serialNo,
-    });
+    update(equipmentFields(item));
   }
 
   function changeCalibrationDate(e) {
@@ -129,6 +138,7 @@ export default function JobForm({ job, equipment, employees = [], onSave }) {
         <label>Job No.<input value={form.jobNo} onChange={set('jobNo')} /></label>
         <label>Customer *<input value={form.customerName} onChange={set('customerName')} required /></label>
         <label>Customer address (one line per row)<textarea rows={3} value={form.customerAddress} onChange={set('customerAddress')} /></label>
+        <label>Customer email<input type="email" value={form.customerEmail} onChange={set('customerEmail')} placeholder="name@company.com" /></label>
         <label>Equipment *<input value={form.equipmentName} onChange={set('equipmentName')} required /></label>
         <label>Equipment ID / tag<input value={form.equipmentTag} onChange={set('equipmentTag')} /></label>
         <label>Manufacturer<input value={form.manufacturer} onChange={set('manufacturer')} /></label>
@@ -159,7 +169,7 @@ function EmployeeSelect({ label, value, typed, employees, onChange }) {
       <select value={value} onChange={onChange}>
         <option value="">{typed && !value ? `${typed} (not in the employee list)` : 'Choose…'}</option>
         {employees.map((e) => (
-          <option key={e.id} value={e.id}>{e.name}{e.reportName !== e.name ? ` (on report: ${e.reportName})` : ''}</option>
+          <option key={e.id} value={e.id}>{e.name}</option>
         ))}
       </select>
       {employees.length === 0 && <span className="small">No employees yet: add them on the <a href="#/employees">Employees</a> page.</span>}

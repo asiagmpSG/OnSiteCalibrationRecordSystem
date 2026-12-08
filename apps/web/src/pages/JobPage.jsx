@@ -15,7 +15,7 @@ const STEPS = ['Details', 'Set points', 'Readings', 'Report'];
  * The step is part of the address (#/jobs/<id>/<step>), so refreshing keeps it.
  * jobId null = new job: only step 1 until it is created.
  */
-export default function JobPage({ jobId, step: stepParam }) {
+export default function JobPage({ jobId, step: stepParam, presetEquipmentId = null }) {
   const step = jobId ? Math.min(Math.max(stepParam ?? 1, 1), STEPS.length) : 1;
   const [job, setJob] = useState(null);
   const [references, setReferences] = useState([]);
@@ -118,7 +118,7 @@ export default function JobPage({ jobId, step: stepParam }) {
       <ErrorBox message={error} />
 
       {step === 1 && equipment !== null && (
-        <JobForm job={job} equipment={equipment} employees={employees} onSave={saveDetails} />
+        <JobForm job={job} equipment={equipment} employees={employees} presetEquipmentId={presetEquipmentId} onSave={saveDetails} />
       )}
 
       {step === 2 && profile && (

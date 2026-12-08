@@ -19,6 +19,8 @@ function readJobFields(body) {
     customer: {
       name: v.text(body?.customer ?? {}, 'name', { required: true }),
       addressLines: v.lines(body?.customer ?? {}, 'addressLines'),
+      // Customer contact email (optional; for sending reports later).
+      email: v.text(body?.customer ?? {}, 'email'),
     },
     equipment: {
       name: v.text(body?.equipment ?? {}, 'name', { required: true }),
@@ -75,9 +77,11 @@ export function jobRoutes(store, { maxUploadBytes }) {
   router.get('/', async (req, res) => {
     const jobs = await store.listJobs();
     // progress: how far each job is, for the jobs list (set points, and how many have a recording window).
-    res.json(jobs.map(({ id, reportNo, jobNo, customer, equipment, calibrationDate, updatedAt, setPoints }) => ({
-      id, reportNo, jobNo, customer: customer.name, equipment, calibrationDate, updatedAt,
+    // signed: whether the engineer / approving officer have signed (for "waiting for signature").
+    res.json(jobs.map(({ id, reportNo, jobNo, customer, equipment, equipmentId, calibrationDate, recalibrationDate, engineer, createdAt, updatedAt, setPoints, signatures }) => ({
+      id, reportNo, jobNo, customer: customer.name, equipment, equipmentId: equipmentId ?? null, calibrationDate, recalibrationDate, engineer, createdAt, updatedAt,
       progress: { setPoints: setPoints.length, withWindow: setPoints.filter((sp) => sp.window).length },
+      signed: { engineer: Boolean(signatures?.engineer), approvingOfficer: Boolean(signatures?.approvingOfficer) },
     })));
   });
 
@@ -196,7 +200,7 @@ export function jobRoutes(store, { maxUploadBytes }) {
     if (!employee.signature) throw badRequest(`${employee.name} has no signature image yet. Add one on the Employees page.`);
     job.signatures = {
       ...job.signatures,
-      [req.params.role]: { employeeId: employee.id, storedName: employee.signature.storedName, sha256: employee.signature.sha256, signedAt: new Date().toISOString() },
+      [req.params.role]: { employeeId: employee.id, name: employee.reportName, storedName: employee.signature.storedName, sha256: employee.signature.sha256, signedAt: new Date().toISOString() },
     };
     res.json(await saveJob(job));
   });

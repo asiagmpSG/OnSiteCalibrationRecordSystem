@@ -69,6 +69,7 @@ export default function ReportStep({ job, results, reportText }) {
         </div>
         <a className="button primary big" href={api.reportUrl(job.id)} target="_blank" rel="noreferrer">Open report</a>
       </section>
+
     </>
   );
 }

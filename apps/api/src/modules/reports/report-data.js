@@ -65,7 +65,8 @@ export async function buildReportData(store, job, profile) {
     else if (!employee) cannotSign = `${label} not found in the employee list.`;
     else if (!employee.signature) cannotSign = `${employee.name} has no signature image yet (Employees page).`;
     signers[role] = {
-      name: job[role],
+      // Printed name: as signed; else the employee's current "name on report"; else as typed on the job.
+      name: signed?.name ?? employee?.reportName ?? job[role],
       signed: signed && { url: `/api/employees/${encodeURIComponent(signed.employeeId)}/signatures/${encodeURIComponent(signed.storedName)}`, signedAt: signed.signedAt },
       cannotSign,
     };
