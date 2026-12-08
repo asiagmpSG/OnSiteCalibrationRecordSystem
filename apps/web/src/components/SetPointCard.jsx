@@ -88,7 +88,7 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
             </div>
           ) : (
             <div className="check-box small">
-              No recording window: the app couldn't find {hours} hours of stable readings in this data.
+              No recording window: the recording is shorter than {hours} hours.
               {auto?.issues.length > 0 && <IssueList issues={auto.issues} />}
             </div>
           )}
@@ -122,8 +122,8 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
 
 /** Where the window start came from. */
 const SOURCE = {
-  stable: 'Starts at the first stable reading',
-  moved: 'Starts a little after the first stable reading, so all readings are within tolerance',
+  stable: 'Most stable stretch of the recording',
+  moved: 'Starts a little after the first stable reading (earlier version)',
   marker: 'Starts at the (start) note in the file',
   engineer: 'Start chosen by hand (earlier version)',
 };

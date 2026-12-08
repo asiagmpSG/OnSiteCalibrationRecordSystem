@@ -101,8 +101,8 @@ describe('job DOK55 end to end', () => {
     const { status, body } = await call('POST', `/jobs/${job.id}/set-points/${sp.id}/file`, await fileForm('file', '261203 50 deg.txt'));
     expect(status).toBe(201);
     expect(body.setPoint.data.recordingDate).toBe('2026-12-03');
-    // Default: the stable point (after the warm-up jump 48.41 → 49.77).
-    expect(body.setPoint.window.start).toBe('2026-12-03T11:17:13');
+    // Default: the most stable 3 h of the recording.
+    expect(body.setPoint.window.start).toBe('2026-12-03T11:27:13');
     expect(body.setPoint.windowSource).toBe('stable');
     // The engineer chooses the (start) note, as in the issued DOK55 report.
     const noted = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-03T11:37:14' });
@@ -186,7 +186,7 @@ describe('recording duration: 3 or 4 hours', () => {
     const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '105', tolerance: '2', referenceId: ref.id })).body;
     const up = await call('POST', `/jobs/${job.id}/set-points/${sp.id}/file`, await fileForm('file', '261203 105 deg.txt'));
-    expect(up.body.setPoint.window.start).toBe('2026-12-03T15:08:40'); // stable point
+    expect(up.body.setPoint.window.start).toBe('2026-12-03T15:18:46'); // most stable 3 h
     // The (start) note; end = closest reading to start + 3 h.
     const noted = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-03T18:00:29' });
     expect(noted.body.window).toEqual({ start: '2026-12-03T18:00:29', end: '2026-12-03T21:01:53' });
@@ -237,16 +237,15 @@ describe('automatic start of the recording window', () => {
     const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '50', tolerance: '2', referenceId: ref.id })).body;
     const up = await call('POST', `/jobs/${job.id}/set-points/${sp.id}/file`, await fileForm('file', '261203 50 deg.txt'));
-    expect(up.body.setPoint.window.start).toBe('2026-12-03T11:17:13');
+    expect(up.body.setPoint.window.start).toBe('2026-12-03T11:27:13');
     expect(up.body.setPoint.windowSource).toBe('stable');
 
     const readings = (await call('GET', `/jobs/${job.id}/set-points/${sp.id}/readings`)).body;
-    // First reading after the warm-up jump 48.41 → 49.77.
-    expect(readings.autoStart).toMatchObject({ stable: '2026-12-03T11:17:13', note: '2026-12-03T11:37:14', start: '2026-12-03T11:17:13', source: 'stable' });
+    expect(readings.autoStart).toMatchObject({ stable: '2026-12-03T11:27:13', note: '2026-12-03T11:37:14', start: '2026-12-03T11:27:13', source: 'stable' });
 
     const noted = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-03T11:37:14' });
     expect(noted.body.windowSource).toBe('marker');
-    const own = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-03T11:27:13' });
+    const own = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-03T11:47:14' });
     expect(own.body.windowSource).toBe('engineer');
   });
 
@@ -261,7 +260,7 @@ describe('automatic start of the recording window', () => {
     expect(results.ready).toBe(false);
   });
 
-  it('moves the automatic start later when that keeps every reading within tolerance', async () => {
+  it('prefers a window where every reading is within tolerance', async () => {
     const ref = (await call('POST', '/references', { name: 'Manual', serialNo: 'S-move', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'manual' })).body;
     const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '50', tolerance: '2', referenceId: ref.id })).body;
@@ -269,16 +268,9 @@ describe('automatic start of the recording window', () => {
     const rows = values.map((value, i) => ({ time: `${String(10 + Math.floor(i / 6)).padStart(2, '0')}:${String((i % 6) * 10).padStart(2, '0')}:00`, value }));
     const res = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/manual`, { recordingDate: '2026-12-01', rows });
     expect(res.body.setPoint.window.start).toBe('2026-12-01T10:30:00');
-    expect(res.body.setPoint.windowSource).toBe('moved');
-
-    const readings = (await call('GET', `/jobs/${job.id}/set-points/${sp.id}/readings`)).body;
-    expect(readings.autoStart).toMatchObject({ stable: '2026-12-01T10:10:00', start: '2026-12-01T10:30:00', source: 'moved', movedFrom: '2026-12-01T10:10:00' });
+    expect(res.body.setPoint.windowSource).toBe('stable');
     const results = (await call('GET', `/jobs/${job.id}/set-points/${sp.id}/results`)).body;
     expect(results.readingsOutsideTolerance).toBe(0);
 
-    // The engineer can still go back to the stable point: the reading outside tolerance then shows.
-    const back = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/window`, { start: '2026-12-01T10:10:00' });
-    expect(back.body.windowSource).toBe('stable');
-    expect((await call('GET', `/jobs/${job.id}/set-points/${sp.id}/results`)).body.readingsOutsideTolerance).toBe(1);
   });
 });

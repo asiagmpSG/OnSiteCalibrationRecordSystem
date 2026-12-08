@@ -49,9 +49,10 @@ Typical order for a new job:
      or **Enter readings manually** (a spreadsheet-style grid: Enter adds a row 10 minutes on,
      paste time + reading from Excel, **Seconds** shows hh:mm:ss). Once data is in, it shows as a
      summary card; **Replace data** starts again.
-     The recording window is set by the app and can't be changed by hand: it starts at the first
-     stable reading after the warm-up (a little later if that keeps every reading within tolerance)
-     and ends at the reading closest to 3 (or 4) hours later. It shows as **START → END**;
+     The recording window is set by the app and can't be changed by hand: it is the most stable
+     3 (or 4) hours of all the readings (windows with every reading within tolerance come first;
+     of the about-equally stable ones, the earliest). It ends at the reading closest to 3 (or 4) hours
+     after its start. Fake test recordings for this are in test-data/auto-start (see EXPECTED.md there). It shows as **START → END**;
      **Show all readings** lists the readings with the window shaded and START / END marked.
      If the app can't find a stable 3 (or 4) hours, the set point has no window and no results.
    - **4 Report**: the results of all set points and anything to check. The method and results text
