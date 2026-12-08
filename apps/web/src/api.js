@@ -33,6 +33,12 @@ export const api = {
   createEquipment: (data) => request('POST', '/equipment', data),
   updateEquipment: (id, data) => request('PUT', `/equipment/${id}`, data),
 
+  listEmployees: () => request('GET', '/employees'),
+  createEmployee: (data) => request('POST', '/employees', data),
+  updateEmployee: (id, data) => request('PUT', `/employees/${id}`, data),
+  uploadSignature: (id, file) => request('POST', `/employees/${id}/signature`, fileForm('image', file)),
+  signatureUrl: (employee) => `/api/employees/${employee.id}/signatures/${encodeURIComponent(employee.signature.storedName)}`,
+
   listReferences: () => request('GET', '/references'),
   createReference: (data) => request('POST', '/references', data),
   updateReference: (id, data) => request('PUT', `/references/${id}`, data),

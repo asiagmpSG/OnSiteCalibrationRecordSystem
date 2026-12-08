@@ -318,3 +318,9 @@ table.list.jobs th, table.list.plain th { white-space: nowrap; }
 }
 table.list.jobs a.strong { white-space: nowrap; }
 select.needs-choice { border-color: var(--amber); background: #fffbeb; }
+
+/* Employees */
+.signature-thumb { height: 40px; max-width: 160px; object-fit: contain; background: #fff; border: 1px solid #e5e7eb; border-radius: 4px; padding: 2px 6px; }
+.signature-preview { height: 60px; max-width: 220px; object-fit: contain; align-self: end; border: 1px solid #e5e7eb; border-radius: 4px; padding: 4px; background: #fff; }
+.file-button { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; cursor: pointer; color: var(--ink); }
+.file-button input[type="file"] { display: none; }

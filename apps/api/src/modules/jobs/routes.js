@@ -30,6 +30,9 @@ function readJobFields(body) {
     recalibrationDate: v.date(body, 'recalibrationDate'),
     engineer: v.text(body, 'engineer'),
     approvingOfficer: v.text(body, 'approvingOfficer'),
+    // Chosen from the employees; the printed names above then come from their "name on report".
+    engineerId: v.text(body, 'engineerId'),
+    approvingOfficerId: v.text(body, 'approvingOfficerId'),
     // Recording duration per set point in hours (profile options, e.g. 3 or 4). Empty = profile default.
     recordingHours: body?.recordingHours === undefined || body?.recordingHours === null || body?.recordingHours === '' ? null : Number(body.recordingHours),
     // Report wording. Paragraphs separated by a blank line.
@@ -120,8 +123,21 @@ export function jobRoutes(store, { maxUploadBytes }) {
     }));
   }
 
+  const ROLES = { engineer: 'engineerId', approvingOfficer: 'approvingOfficerId' };
+
+  /** Chosen employees: check they exist and print their "name on report". */
+  async function applyEmployees(fields) {
+    for (const [role, idField] of Object.entries(ROLES)) {
+      if (!fields[idField]) continue;
+      const employee = isValidId(fields[idField]) ? await store.getEmployee(fields[idField]) : null;
+      if (!employee) throw badRequest(`Employee ${fields[idField]} not found.`);
+      fields[role] = employee.reportName;
+    }
+  }
+
   router.post('/', async (req, res) => {
     const fields = readJobFields(req.body);
+    await applyEmployees(fields);
     const profileCode = await profileFor(fields, req.body);
     checkHours(fields, profileCode);
     const now = new Date().toISOString();
@@ -137,6 +153,11 @@ export function jobRoutes(store, { maxUploadBytes }) {
   router.put('/:id', async (req, res) => {
     const job = await loadJob(req.params.id);
     const fields = readJobFields(req.body);
+    await applyEmployees(fields);
+    // A signature belongs to the person: a different engineer or approving officer clears it.
+    for (const [role, idField] of Object.entries(ROLES)) {
+      if (job.signatures?.[role] && job.signatures[role].employeeId !== fields[idField]) delete job.signatures[role];
+    }
     if (fields.equipmentId) job.profile = await profileFor(fields, req.body);
     checkHours(fields, job.profile);
     const durationChanged = fields.recordingHours !== job.recordingHours;
@@ -157,6 +178,33 @@ export function jobRoutes(store, { maxUploadBytes }) {
         }
       }
     }
+    res.json(await saveJob(job));
+  });
+
+  // ---- Signing (on the report page) ----
+  // The job's engineer / approving officer signs with their current signature image.
+  // The stored file name is kept, so a later new signature image doesn't change this report.
+
+  router.post('/:id/signatures/:role', async (req, res) => {
+    const job = await loadJob(req.params.id);
+    const idField = ROLES[req.params.role];
+    if (!idField) throw notFound(`No signer "${req.params.role}".`);
+    const label = req.params.role === 'engineer' ? 'calibration engineer' : 'approving officer';
+    if (!job[idField]) throw badRequest(`Choose the ${label} in step 1 (Details) first.`);
+    const employee = await store.getEmployee(job[idField]);
+    if (!employee) throw badRequest(`The ${label} is no longer in the employee list.`);
+    if (!employee.signature) throw badRequest(`${employee.name} has no signature image yet. Add one on the Employees page.`);
+    job.signatures = {
+      ...job.signatures,
+      [req.params.role]: { employeeId: employee.id, storedName: employee.signature.storedName, sha256: employee.signature.sha256, signedAt: new Date().toISOString() },
+    };
+    res.json(await saveJob(job));
+  });
+
+  router.delete('/:id/signatures/:role', async (req, res) => {
+    const job = await loadJob(req.params.id);
+    if (!ROLES[req.params.role]) throw notFound(`No signer "${req.params.role}".`);
+    if (job.signatures) delete job.signatures[req.params.role];
     res.json(await saveJob(job));
   });
 

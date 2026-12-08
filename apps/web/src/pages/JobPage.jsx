@@ -20,6 +20,7 @@ export default function JobPage({ jobId, step: stepParam }) {
   const [job, setJob] = useState(null);
   const [references, setReferences] = useState([]);
   const [equipment, setEquipment] = useState(null);
+  const [employees, setEmployees] = useState([]);
   const [profiles, setProfiles] = useState([]);
   const [results, setResults] = useState(null);
   const [reportText, setReportText] = useState(null);
@@ -42,6 +43,7 @@ export default function JobPage({ jobId, step: stepParam }) {
     reloadJob();
     api.listReferences().then(setReferences).catch((e) => setError(e.message));
     api.listEquipment().then(setEquipment).catch((e) => setError(e.message));
+    api.listEmployees().then(setEmployees).catch((e) => setError(e.message));
     api.profiles().then(setProfiles).catch((e) => setError(e.message));
   }, [reloadJob]);
 
@@ -116,7 +118,7 @@ export default function JobPage({ jobId, step: stepParam }) {
       <ErrorBox message={error} />
 
       {step === 1 && equipment !== null && (
-        <JobForm job={job} equipment={equipment} onSave={saveDetails} />
+        <JobForm job={job} equipment={equipment} employees={employees} onSave={saveDetails} />
       )}
 
       {step === 2 && profile && (

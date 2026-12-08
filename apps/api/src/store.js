@@ -14,7 +14,7 @@ import crypto from 'node:crypto';
  *     jobs/<jobId>/files/       original uploaded data files, never modified
  */
 
-const ID_PATTERN = /^(ref|job|sp|eq)-[0-9a-f]{8}$/;
+const ID_PATTERN = /^(ref|job|sp|eq|emp)-[0-9a-f]{8}$/;
 
 export function newId(prefix) {
   return `${prefix}-${crypto.randomBytes(4).toString('hex')}`;
@@ -66,6 +66,8 @@ export function createStore(dataDir) {
   const referencesFile = path.join(dataDir, 'references.json');
   const equipmentFile = path.join(dataDir, 'equipment.json');
   const referenceDir = (id) => path.join(dataDir, 'references', id);
+  const employeesFile = path.join(dataDir, 'employees.json');
+  const employeeDir = (id) => path.join(dataDir, 'employees', id);
   const jobDir = (id) => path.join(dataDir, 'jobs', id);
   const jobFile = (id) => path.join(jobDir(id), 'job.json');
   const jobFilesDir = (id) => path.join(jobDir(id), 'files');
@@ -112,6 +114,28 @@ export function createStore(dataDir) {
     },
     referenceImagePath(id, storedName) {
       return path.join(referenceDir(id), path.basename(storedName));
+    },
+
+    // Employees (calibration engineers, approving officers) and their signature images
+    async listEmployees() {
+      return readJson(employeesFile, []);
+    },
+    async getEmployee(id) {
+      return (await this.listEmployees()).find((e) => e.id === id) ?? null;
+    },
+    async saveEmployee(employee) {
+      const all = await this.listEmployees();
+      const index = all.findIndex((e) => e.id === employee.id);
+      if (index === -1) all.push(employee);
+      else all[index] = employee;
+      await writeJson(employeesFile, all);
+      return employee;
+    },
+    async saveEmployeeSignature(id, buffer, originalName) {
+      return saveOriginal(employeeDir(id), buffer, originalName);
+    },
+    employeeSignaturePath(id, storedName) {
+      return path.join(employeeDir(id), path.basename(storedName));
     },
 
     // Jobs

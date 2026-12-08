@@ -85,7 +85,11 @@ table.data.summary td:nth-child(2) { width: 79.4%; }
 .signatures { display: flex; justify-content: space-between; }
 .signatures .who { width: 45%; }
 .signatures .name { text-decoration: underline; }
-.sign-off { margin-top: 10mm; }
+.sign-off { margin-top: 6mm; }
+/* Signature space above each name: same height signed or not, so the layout never moves. */
+.sig-slot { position: relative; height: 16mm; display: flex; align-items: flex-end; }
+.sig-slot .sig { max-height: 15mm; max-width: 60mm; object-fit: contain; }
+.sign-off .sig-slot { width: 70mm; }
 .sign-off .name { text-decoration: underline; }
 
 .enquiries { margin-top: 12mm; font-size: 10pt; }
@@ -106,6 +110,11 @@ table.data.summary td:nth-child(2) { width: 79.4%; }
 .warnings h4 { margin: 0 0 6px; }
 .warnings ul { margin: 0; padding-left: 18px; }
 .no-warnings { max-width: 210mm; margin: 12px auto 0; background: #ecfdf5; border: 1px solid #10b981; padding: 8px 16px; font-size: 13px; }
+
+.sign-box { width: 60mm; height: 14mm; border: 1.5px dashed #0f8a3c; border-radius: 4px; background: #f0fdf4; color: #0b6b2e; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 6px; }
+.sign-box:hover { background: #dcfce7; }
+.sign-box.off { border-color: #9ca3af; background: #f9fafb; color: #4b5563; cursor: default; }
+.sig-remove { position: absolute; right: 0; top: 0; font-size: 11px; background: none; border: 0; color: #b91c1c; text-decoration: underline; cursor: pointer; padding: 0; white-space: nowrap; }
 
 @media screen {
   body { background: #d1d5db; }

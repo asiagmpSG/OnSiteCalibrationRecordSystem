@@ -38,6 +38,8 @@ Typical order for a new job:
 2. **Reference instruments** (once): name, serial, certificate no., due date, which file type it produces,
    and how the method text names it (e.g. "Reference RTD", "thermocouple sensor").
    Upload its certificate pages as JPEG/PNG.
+2b. **Employees** (once): each calibration engineer / approving officer with their name, the name printed on
+   reports and certificates, and a signature image (PNG or JPEG). In step 1 of a job they are chosen from a list.
 3. **Jobs → New job**. The job goes in four steps (Back / Next, or click a step at the top):
    - **1 Details**: choose the equipment type (Drying Oven), then its ID (e.g. DOK55);
      the customer and equipment details fill in. Type the report and job numbers, the calibration date
@@ -57,7 +59,10 @@ Typical order for a new job:
      If the app can't find a stable 3 (or 4) hours, the set point has no window and no results.
    - **4 Report**: the results of all set points and anything to check. The method and results text
      in the report are always generated in the issued wording; "within ± … °C" only when every reading is within tolerance.
-4. **Open report** → **Print / Save as PDF**: Destination "Save as PDF", untick "Headers and footers",
+4. **Sign**: on the report page, click the dashed **Click to sign** box above a name; the employee's signature
+   image appears there (and prints). The boxes and **Remove signature** only show on screen, never in print.
+   Choosing a different engineer or approving officer in step 1 removes their signature.
+5. **Open report** → **Print / Save as PDF**: Destination "Save as PDF", untick "Headers and footers",
    tick "Background graphics".
 
 ### One address instead of two (like it will be on the web)

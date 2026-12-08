@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createStore } from './store.js';
 import { referenceRoutes } from './modules/references/routes.js';
+import { employeeRoutes } from './modules/employees/routes.js';
 import { jobRoutes } from './modules/jobs/routes.js';
 import { reportRoutes } from './modules/reports/routes.js';
 import { equipmentRoutes } from './modules/equipment/routes.js';
@@ -37,6 +38,11 @@ export function createApp({ dataDir, maxUploadBytes = 20 * 1024 * 1024 }) {
         'GET  /api/references/:id',
         'PUT  /api/references/:id',
         'POST /api/references/:id/images',
+        'GET  /api/employees',
+        'POST /api/employees',
+        'POST /api/employees/:id/signature',
+        'POST /api/jobs/:id/signatures/:role',
+        'DEL  /api/jobs/:id/signatures/:role',
         'GET  /api/references/:id/images/:file',
         'DEL  /api/references/:id/images/:file',
         'GET  /api/jobs',
@@ -71,6 +77,7 @@ export function createApp({ dataDir, maxUploadBytes = 20 * 1024 * 1024 }) {
 
   app.use('/api/equipment', equipmentRoutes(store));
   app.use('/api/references', referenceRoutes(store, { maxUploadBytes }));
+  app.use('/api/employees', employeeRoutes(store, { maxUploadBytes }));
   app.use('/api/jobs', reportRoutes(store));
   app.use('/api/jobs', jobRoutes(store, { maxUploadBytes }));
 

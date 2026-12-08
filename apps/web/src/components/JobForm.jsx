@@ -17,6 +17,8 @@ function toForm(job) {
     recalibrationDate: job?.recalibrationDate ?? '',
     engineer: job?.engineer ?? '',
     approvingOfficer: job?.approvingOfficer ?? '',
+    engineerId: job?.engineerId ?? '',
+    approvingOfficerId: job?.approvingOfficerId ?? '',
   };
 }
 
@@ -30,8 +32,11 @@ function toBody(f) {
     equipment: { name: f.equipmentName, tag: f.equipmentTag, manufacturer: f.manufacturer, serialNo: f.serialNo },
     calibrationDate: f.calibrationDate,
     recalibrationDate: f.recalibrationDate,
+    // The server prints the chosen employee's "name on report".
     engineer: f.engineer,
     approvingOfficer: f.approvingOfficer,
+    engineerId: f.engineerId,
+    approvingOfficerId: f.approvingOfficerId,
   };
 }
 
@@ -46,7 +51,7 @@ function oneYearLess1Day(date) {
  * Step 1: report details. Choosing the equipment fills in the customer and equipment
  * fields (still editable). onSave receives only these fields.
  */
-export default function JobForm({ job, equipment, onSave }) {
+export default function JobForm({ job, equipment, employees = [], onSave }) {
   const [form, setForm] = useState(() => toForm(job));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -130,8 +135,8 @@ export default function JobForm({ job, equipment, onSave }) {
         <label>Serial number<input value={form.serialNo} onChange={set('serialNo')} /></label>
         <label>Calibration date<input type="date" value={form.calibrationDate} onChange={changeCalibrationDate} /></label>
         <label>Recalibration date (calibration date + 1 year − 1 day)<input type="date" value={form.recalibrationDate} onChange={set('recalibrationDate')} /></label>
-        <label>Calibration engineer<input value={form.engineer} onChange={set('engineer')} /></label>
-        <label>Approving officer<input value={form.approvingOfficer} onChange={set('approvingOfficer')} /></label>
+        <EmployeeSelect label="Calibration engineer" value={form.engineerId} typed={form.engineer} employees={employees} onChange={set('engineerId')} />
+        <EmployeeSelect label="Approving officer" value={form.approvingOfficerId} typed={form.approvingOfficer} employees={employees} onChange={set('approvingOfficerId')} />
       </div>
 
       <ErrorBox message={error} />
@@ -141,5 +146,23 @@ export default function JobForm({ job, equipment, onSave }) {
         <button type="submit" className="primary" disabled={saving}>{saving ? 'Saving…' : job ? 'Save & next' : 'Create job & next'}</button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Choose an employee. A name typed on an older job (before the employee list) shows as
+ * "not in the employee list" until someone is chosen.
+ */
+function EmployeeSelect({ label, value, typed, employees, onChange }) {
+  return (
+    <label>{label}
+      <select value={value} onChange={onChange}>
+        <option value="">{typed && !value ? `${typed} (not in the employee list)` : 'Choose…'}</option>
+        {employees.map((e) => (
+          <option key={e.id} value={e.id}>{e.name}{e.reportName !== e.name ? ` (on report: ${e.reportName})` : ''}</option>
+        ))}
+      </select>
+      {employees.length === 0 && <span className="small">No employees yet: add them on the <a href="#/employees">Employees</a> page.</span>}
+    </label>
   );
 }

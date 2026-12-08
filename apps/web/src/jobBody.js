@@ -14,6 +14,8 @@ export function jobToBody(job, changes = {}) {
     recalibrationDate: job.recalibrationDate ?? '',
     engineer: job.engineer,
     approvingOfficer: job.approvingOfficer,
+    engineerId: job.engineerId ?? '',
+    approvingOfficerId: job.approvingOfficerId ?? '',
     recordingHours: job.recordingHours ?? null,
     methodText: job.methodText ?? '',
     resultsText: job.resultsText ?? '',

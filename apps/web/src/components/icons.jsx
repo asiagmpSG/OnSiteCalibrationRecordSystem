@@ -24,3 +24,4 @@ export const EquipmentIcon = () => <Svg><rect x="4" y="3" width="16" height="18"
 export const ThermometerIcon = () => <Svg><path d="M12 3v10" /><circle cx="12" cy="17" r="4" /></Svg>;
 export const SearchIcon = () => <Svg><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></Svg>;
 export const WarningIcon = () => <Svg><path d="M12 3l10 18H2z" /><path d="M12 10v5M12 18h.01" /></Svg>;
+export const PeopleIcon = () => <Svg><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.3 2.5 3.5 5.2" /></Svg>;

@@ -37,6 +37,7 @@ export function renderReportHtml(data) {
 <body>
 ${screenToolbar(data, total)}
 ${sheets}
+${signingScript(data.job.id)}
 </body>
 </html>`;
 }
@@ -65,6 +66,38 @@ function screenToolbar(data, total) {
 </div>`;
 }
 
+/**
+ * The space above a name where the signature goes. Signed: the signature image (printed).
+ * Not signed: a "Click to sign" box, on screen only, so an unsigned report prints the same
+ * empty space. The box and the "Remove signature" link never print.
+ */
+function signatureSlot(signers, role) {
+  const s = signers?.[role];
+  if (!s) return '<div class="sig-slot"></div>';
+  if (s.signed) {
+    return `<div class="sig-slot"><img class="sig" src="${esc(s.signed.url)}" alt="Signature">`
+      + `<button type="button" class="screen-only sig-remove" data-sign="${role}" data-action="remove">Remove signature</button></div>`;
+  }
+  if (s.cannotSign) return `<div class="sig-slot"><div class="screen-only sign-box off">${esc(s.cannotSign)}</div></div>`;
+  return `<div class="sig-slot"><button type="button" class="screen-only sign-box" data-sign="${role}">Click to sign as ${esc(s.name)}</button></div>`;
+}
+
+/** Signing: click a box (or "Remove signature"), the server records it, the page reloads. */
+function signingScript(jobId) {
+  return `<script>
+document.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-sign]');
+  if (!button) return;
+  button.disabled = true;
+  const res = await fetch('/api/jobs/' + ${JSON.stringify(encodeURIComponent(jobId))} + '/signatures/' + button.dataset.sign, { method: button.dataset.action === 'remove' ? 'DELETE' : 'POST' });
+  if (res.ok) { location.reload(); return; }
+  const body = await res.json().catch(() => ({}));
+  button.disabled = false;
+  button.textContent = body.error || 'Could not sign.';
+});
+</script>`;
+}
+
 /** Paragraph text: keep "± 2" and "6 °C" together on one line (non-breaking spaces). */
 function para(text) {
   return `<p>${esc(text).replace(/± /g, '±\u00a0').replace(/ °C/g, '\u00a0°C')}</p>`;
@@ -81,7 +114,7 @@ function fieldRows(rows) {
     .join('')}</table>`;
 }
 
-function coverSheet({ job, setPoints }) {
+function coverSheet({ job, setPoints, signers }) {
   const eq = job.equipment;
   const subject = `${esc(eq.name)}${eq.tag ? ` (${esc(eq.tag)})` : ''}`;
   const points = setPoints.length ? `(${setPoints.map((s) => esc(signed(s.setPoint.setpoint))).join('/ ')}) °C` : '';
@@ -111,8 +144,8 @@ ${fieldRows([
 
 <div class="cover-bottom">
 <div class="signatures">
-  <div class="who"><div class="name">${esc(job.engineer)}</div><div>Calibration Engineer</div></div>
-  <div class="who"><div class="name">${esc(job.approvingOfficer)}</div><div>Approving Officer</div><div>${esc(company.shortName)}</div></div>
+  <div class="who">${signatureSlot(signers, 'engineer')}<div class="name">${esc(job.engineer)}</div><div>Calibration Engineer</div></div>
+  <div class="who">${signatureSlot(signers, 'approvingOfficer')}<div class="name">${esc(job.approvingOfficer)}</div><div>Approving Officer</div><div>${esc(company.shortName)}</div></div>
 </div>
 
 <p class="enquiries">For further enquiries, please contact the officer at Tel: ${esc(company.tel)} or Email: ${esc(company.email)}</p>
@@ -137,9 +170,9 @@ function resultTable({ setPoint, result }) {
 }
 
 function resultsSheets(data) {
-  const { job, references, setPoints, methodParagraphs, resultsParagraphs } = data;
+  const { job, references, setPoints, methodParagraphs, resultsParagraphs, signers } = data;
   const header = `<p class="report-no"><b>Report No.:</b> ${esc(job.reportNo)}</p>`;
-  const signOff = `<div class="sign-off"><div class="name">${esc(job.engineer)}</div><div>Calibration Engineer</div></div>`;
+  const signOff = `<div class="sign-off">${signatureSlot(signers, 'engineer')}<div class="name">${esc(job.engineer)}</div><div>Calibration Engineer</div></div>`;
 
   const chunks = [];
   for (let i = 0; i < Math.max(setPoints.length, 1); i += RESULTS_PER_SHEET) chunks.push(setPoints.slice(i, i + RESULTS_PER_SHEET));

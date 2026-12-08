@@ -3,7 +3,8 @@ import JobsPage from './pages/JobsPage.jsx';
 import JobPage from './pages/JobPage.jsx';
 import ReferencesPage from './pages/ReferencesPage.jsx';
 import EquipmentPage from './pages/EquipmentPage.jsx';
-import { JobsIcon, EquipmentIcon, ThermometerIcon } from './components/icons.jsx';
+import EmployeesPage from './pages/EmployeesPage.jsx';
+import { JobsIcon, EquipmentIcon, ThermometerIcon, PeopleIcon } from './components/icons.jsx';
 
 /**
  * Page switching by the part of the address after "#":
@@ -12,6 +13,7 @@ import { JobsIcon, EquipmentIcon, ThermometerIcon } from './components/icons.jsx
  *   #/jobs/<id>/<n>   one job, at step n (1 Details, 2 Set points, 3 Readings, 4 Report)
  *   #/equipment       equipment register
  *   #/references      reference instruments
+ *   #/employees       employees (engineers, approving officers) and their signatures
  * No routing library needed for a few pages.
  */
 function useHashPath() {
@@ -32,6 +34,7 @@ export default function App() {
   let page;
   if (path === '/references') page = <ReferencesPage />;
   else if (path === '/equipment') page = <EquipmentPage />;
+  else if (path === '/employees') page = <EmployeesPage />;
   else if (jobMatch) page = <JobPage key={jobMatch[1]} jobId={jobMatch[1] === 'new' ? null : jobMatch[1]} step={jobMatch[2] ? Number(jobMatch[2]) : 1} />;
   else page = <JobsPage />;
 
@@ -46,6 +49,7 @@ export default function App() {
         <a href="#/" className={`side-link ${jobsActive ? 'active' : ''}`}><JobsIcon /> Jobs</a>
         <a href="#/equipment" className={`side-link ${path === '/equipment' ? 'active' : ''}`}><EquipmentIcon /> Equipment</a>
         <a href="#/references" className={`side-link ${path === '/references' ? 'active' : ''}`}><ThermometerIcon /> Reference instruments</a>
+        <a href="#/employees" className={`side-link ${path === '/employees' ? 'active' : ''}`}><PeopleIcon /> Employees</a>
         <div className="sidebar-foot">Prototype · data saved on this computer</div>
       </nav>
       <main className="page">{page}</main>

@@ -55,11 +55,29 @@ export async function buildReportData(store, job, profile) {
     }
   }
 
+  // Who signs, and whether they have (signing is done on the report page, screen only).
+  const signers = {};
+  for (const [role, idField, label] of [['engineer', 'engineerId', 'Calibration engineer'], ['approvingOfficer', 'approvingOfficerId', 'Approving officer']]) {
+    const employee = job[idField] ? await store.getEmployee(job[idField]) : null;
+    const signed = job.signatures?.[role] ?? null;
+    let cannotSign = null;
+    if (!job[idField]) cannotSign = `Choose the ${label.toLowerCase()} in step 1 to sign here.`;
+    else if (!employee) cannotSign = `${label} not found in the employee list.`;
+    else if (!employee.signature) cannotSign = `${employee.name} has no signature image yet (Employees page).`;
+    signers[role] = {
+      name: job[role],
+      signed: signed && { url: `/api/employees/${encodeURIComponent(signed.employeeId)}/signatures/${encodeURIComponent(signed.storedName)}`, signedAt: signed.signedAt },
+      cannotSign,
+    };
+    if (!signed) warnings.push(`${label}: not signed yet.`);
+  }
+
   const generatedResults = defaultResultsText(job, setPoints, profile);
   warnings.push(...generatedResults.warnings);
 
   return {
     job,
+    signers,
     profile,
     references,
     setPoints,
