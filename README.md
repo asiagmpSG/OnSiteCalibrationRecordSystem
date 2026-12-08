@@ -45,16 +45,15 @@ Typical order for a new job:
    - **2 Set points**: choose **3 h** or **4 h** recording per set point (10-minute interval).
      Click "Performance Check (50 ± 2, 105 ± 2, 300 ± 6 °C)", or add them one by one.
      The pencil changes a set point's reference instrument (until data is added).
-   - **3 Readings**, one set point at a time (tabs at the top):
-     **upload** the instrument file, or **Type readings** for a spreadsheet-style grid
-     (Enter adds a row 10 minutes on, paste time + reading from Excel, **Seconds** shows hh:mm:ss).
-     The recording **start** is set automatically at the first stable reading after the warm-up
-     (the reading right after the last big jump). If a reading in that window is outside tolerance and
-     starting a little later avoids it, the start moves later; if it can't be avoided, it stays and shows.
-     The end is the reading closest to 3 (or 4) hours later. The window shows as **START → END**.
-     To change it: **Earlier / Later** move the start one reading, **Auto start** and **Use (start) note**
-     jump to those points, or open **Show all readings** and click any reading to start there
-     (the window is shaded, with START and END marks). If no stable start fits, you pick it yourself.
+   - **3 Readings**, one set point at a time (tabs at the top). Choose **Upload instrument file**
+     or **Enter readings manually** (a spreadsheet-style grid: Enter adds a row 10 minutes on,
+     paste time + reading from Excel, **Seconds** shows hh:mm:ss). Once data is in, it shows as a
+     summary card; **Replace data** starts again.
+     The recording window is set by the app and can't be changed by hand: it starts at the first
+     stable reading after the warm-up (a little later if that keeps every reading within tolerance)
+     and ends at the reading closest to 3 (or 4) hours later. It shows as **START → END**;
+     **Show all readings** lists the readings with the window shaded and START / END marked.
+     If the app can't find a stable 3 (or 4) hours, the set point has no window and no results.
    - **4 Report**: the results of all set points and anything to check. The method and results text
      in the report are always generated in the issued wording; "within ± … °C" only when every reading is within tolerance.
 4. **Open report** → **Print / Save as PDF**: Destination "Save as PDF", untick "Headers and footers",

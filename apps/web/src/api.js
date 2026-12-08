@@ -58,5 +58,4 @@ export const api = {
   setWindow: (jobId, spId, start, end) => request('PUT', `/jobs/${jobId}/set-points/${spId}/window`, { start, end }),
   getResults: (jobId, spId) => request('GET', `/jobs/${jobId}/set-points/${spId}/results`),
   getJobResults: (jobId) => request('GET', `/jobs/${jobId}/results`),
-  setWindowStart: (jobId, spId, start) => request('PUT', `/jobs/${jobId}/set-points/${spId}/window`, { start }),
 };

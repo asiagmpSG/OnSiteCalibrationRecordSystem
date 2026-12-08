@@ -238,3 +238,22 @@ table.list td.act, table.list th.act { width: 80px; text-align: right; white-spa
 table.readings td.mark { width: 64px; }
 table.readings tr.pickable { cursor: pointer; }
 table.readings tr.pickable:hover td { background: #e0f2fe; }
+
+/* Step 3, readings: upload or manual */
+.choice-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.choice { display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: left; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.choice:hover { border-color: var(--green); }
+.choice.on { border-color: var(--green); box-shadow: 0 0 0 1px var(--green) inset; background: #f6fbf8; }
+.choice-icon { grid-row: span 2; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 8px; background: var(--window); color: var(--green-dark); font-size: 20px; }
+.choice-title { font-weight: 600; font-size: 15px; color: var(--ink); }
+.choice-sub { font-size: 12px; color: var(--muted); }
+.upload-panel { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 10px; }
+.file-pick { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.file-pick input[type="file"] { display: none; }
+.file-pick-button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-weight: 500; }
+.file-pick:hover .file-pick-button { border-color: var(--green); }
+.data-summary { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; margin-top: 8px; }
+.data-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 8px; background: var(--window); color: var(--green-dark); font-size: 20px; flex: none; }
+.data-text { flex: 1; }
+.replace-note { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.show-readings { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 8px; }

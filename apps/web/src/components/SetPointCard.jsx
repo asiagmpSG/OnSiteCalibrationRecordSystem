@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { formatDate, formatDateTime, formatDuration } from '../format.js';
+import { formatDateTime, formatDuration } from '../format.js';
 import ErrorBox from './ErrorBox.jsx';
 import IssueList from './IssueList.jsx';
 import ReadingsTable from './ReadingsTable.jsx';
 import DataInput from './DataInput.jsx';
-import { ArrowLeftIcon, ArrowRightIcon } from './icons.jsx';
+import { GridIcon } from './icons.jsx';
 
 /**
  * Step 3, one set point: its data (file or typed), the recording window and the results.
- * The window is chosen by its start only; the server sets the end to the reading
- * closest to start + the job's recording duration (3 or 4 hours).
+ * The window is set by the app when the data is added and can't be changed here
+ * (user decision); replacing the data works it out again.
  * All numbers come from the server; nothing is calculated here.
  */
 export default function SetPointCard({ jobId, setPoint, references, hours, intervalSeconds, onChanged }) {
@@ -18,6 +18,7 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
   const [readings, setReadings] = useState(null);
   const [results, setResults] = useState(null);
   const [error, setError] = useState('');
+  const [showReadings, setShowReadings] = useState(false);
 
   const loadData = useCallback(async () => {
     setError('');
@@ -31,21 +32,21 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
 
   useEffect(() => { loadData(); }, [loadData]);
 
+  /** Runs a change; returns false (and shows the message) if it failed. */
   async function run(action) {
     setError('');
     try {
       await action();
       await onChanged();
+      return true;
     } catch (e) {
       setError(e.message);
+      return false;
     }
   }
 
   const data = setPoint.data;
-  const timed = readings?.readings.filter((r) => r.timestamp) ?? [];
   const auto = readings?.autoStart;
-  const startIndex = setPoint.window ? timed.findIndex((r) => r.timestamp === setPoint.window.start) : -1;
-  const pick = (start) => run(() => api.setWindowStart(jobId, setPoint.id, start));
 
   return (
     <div className="setpoint">
@@ -58,19 +59,12 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
 
       <section className="panel-section">
         <h4>1. Readings</h4>
-        {data?.kind === 'file' && (
-          <p className="small">
-            <b>{data.originalName}</b> · first reading {formatDate(data.recordingDate) || 'dated in the file'}
-            <span className="muted"> · {readings?.readingCount ?? '…'} readings · SHA-256 {data.sha256.slice(0, 12)}…</span>
-          </p>
-        )}
-        {data?.kind === 'manual' && <p className="small">{data.rows.length} readings typed in, starting {formatDate(data.recordingDate)}.</p>}
         {reference && (
           <DataInput
             key={setPoint.id}
             reference={reference}
-            hasData={Boolean(data)}
-            manualData={data?.kind === 'manual' ? data : null}
+            data={data}
+            readingCount={readings?.readingCount}
             intervalSeconds={intervalSeconds}
             onUpload={(file, recordingDate) => run(() => api.uploadDataFile(jobId, setPoint.id, file, recordingDate))}
             onManual={(recordingDate, rows) => run(() => api.saveManualReadings(jobId, setPoint.id, recordingDate, rows))}
@@ -90,50 +84,18 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
                 <span className="badge end">END</span> <b>{formatDateTime(setPoint.window.end)}</b>
                 {results?.ready && <span className="muted"> · {formatDuration(results.durationSeconds)} · {results.readingCount} readings</span>}
               </div>
-              {SOURCE[setPoint.windowSource] && (
-                <span className={`tag ${setPoint.windowSource}`}>
-                  {setPoint.windowSource === 'moved' && auto?.movedFrom
-                    ? `Auto: moved from the stable point ${formatDateTime(auto.movedFrom)} so all readings are within tolerance`
-                    : SOURCE[setPoint.windowSource]}
-                </span>
-              )}
+              {SOURCE[setPoint.windowSource] && <span className={`tag ${setPoint.windowSource}`}>{SOURCE[setPoint.windowSource]}</span>}
             </div>
           ) : (
-            <p className="muted">No window yet. Click a reading below to start the window there.</p>
+            <div className="check-box small">
+              No recording window: the app couldn't find {hours} hours of stable readings in this data.
+              {auto?.issues.length > 0 && <IssueList issues={auto.issues} />}
+            </div>
           )}
-          {!setPoint.window && auto?.issues.length > 0 && <IssueList issues={auto.issues} />}
-
-          <div className="inline wrap window-actions">
-            {startIndex >= 0 && (
-              <>
-                <button type="button" className="small" disabled={startIndex === 0} onClick={() => pick(timed[startIndex - 1].timestamp)} title="Start one reading earlier">
-                  <ArrowLeftIcon /> Earlier
-                </button>
-                <button type="button" className="small" disabled={startIndex >= timed.length - 1} onClick={() => pick(timed[startIndex + 1].timestamp)} title="Start one reading later">
-                  Later <ArrowRightIcon />
-                </button>
-              </>
-            )}
-            {auto?.start && setPoint.window?.start !== auto.start && (
-              <button type="button" className="small" onClick={() => pick(auto.start)}>Auto start ({formatDateTime(auto.start)})</button>
-            )}
-            {auto?.note && setPoint.window?.start !== auto.note && (
-              <button type="button" className="small" onClick={() => pick(auto.note)}>Use (start) note ({formatDateTime(auto.note)})</button>
-            )}
-            <span className="muted small">The end is the reading closest to {hours} hours after the start.</span>
-          </div>
-
-          <details className="all-readings">
-            <summary>Show all {readings.readingCount} readings · click a reading to start the window there</summary>
-            <ReadingsTable
-              readings={readings.readings}
-              window={setPoint.window}
-              setpoint={setPoint.setpoint}
-              tolerance={setPoint.tolerance}
-              stable={auto?.stable}
-              onPick={pick}
-            />
-          </details>
+          <button type="button" className="small show-readings" onClick={() => setShowReadings((v) => !v)}>
+            <GridIcon /> {showReadings ? 'Hide readings' : `Show all ${readings.readingCount} readings`}
+          </button>
+          {showReadings && <ReadingsTable readings={readings.readings} window={setPoint.window} setpoint={setPoint.setpoint} tolerance={setPoint.tolerance} />}
         </section>
       )}
 
@@ -160,10 +122,10 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
 
 /** Where the window start came from. */
 const SOURCE = {
-  stable: 'Auto: first stable reading after the warm-up',
-  moved: 'Auto: moved later so all readings are within tolerance',
-  marker: 'From the (start) note in the file',
-  engineer: 'Chosen by you',
+  stable: 'Starts at the first stable reading',
+  moved: 'Starts a little after the first stable reading, so all readings are within tolerance',
+  marker: 'Starts at the (start) note in the file',
+  engineer: 'Start chosen by hand (earlier version)',
 };
 
 function Figure({ label, value, note }) {
