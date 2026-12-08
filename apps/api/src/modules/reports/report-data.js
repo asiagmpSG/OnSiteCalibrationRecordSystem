@@ -13,6 +13,10 @@ export async function buildReportData(store, job, profile) {
 
   for (const setPoint of job.setPoints) {
     const label = `Set point ${setPoint.setpoint} °C`;
+    if (!setPoint.referenceId) {
+      warnings.push(`${label}: no reference instrument chosen.`);
+      continue;
+    }
     const reference = await store.getReference(setPoint.referenceId);
     if (!reference) {
       warnings.push(`${label}: reference instrument ${setPoint.referenceId} not found.`);

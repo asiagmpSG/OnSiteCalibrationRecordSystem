@@ -55,7 +55,7 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
         <section className="card">
           <div className="card-head">
             <h2>Readings</h2>
-            <span className="muted small">{reference ? `${reference.name} (${reference.serialNo})` : 'Reference instrument missing'}</span>
+            <span className="muted small">{reference ? `${reference.name} (${reference.serialNo})` : 'No reference instrument chosen'}</span>
           </div>
           {reference && (
             <DataInput
@@ -67,6 +67,9 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
               onUpload={(file, recordingDate) => run(() => api.uploadDataFile(jobId, setPoint.id, file, recordingDate))}
               onManual={(recordingDate, rows) => run(() => api.saveManualReadings(jobId, setPoint.id, recordingDate, rows))}
             />
+          )}
+          {!reference && (
+            <p className="check-box small">No reference instrument chosen for this set point. Choose it in step 2 (<a href={`#/jobs/${jobId}/2`}>Set points</a>) first.</p>
           )}
           {readings && <IssueList issues={readings.issues} />}
         </section>

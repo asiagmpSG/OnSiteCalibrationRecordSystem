@@ -56,6 +56,7 @@ export function jobRoutes(store, { maxUploadBytes }) {
   }
 
   async function loadReference(id) {
+    if (!id) throw badRequest('Choose the reference instrument for this set point first (step 2, Set points).');
     const reference = isValidId(id) ? await store.getReference(id) : null;
     if (!reference) throw badRequest(`Reference instrument ${id} not found.`);
     return reference;
@@ -94,12 +95,38 @@ export function jobRoutes(store, { maxUploadBytes }) {
     }
   }
 
+  /**
+   * A new job starts with the set points of the profile's default test (drying oven:
+   * the Performance Check 50 / 105 / 300 °C), user decision 8 Dec 2026.
+   * Reference instrument for each: the one used for the same set point on the most recent
+   * job of the same profile (if it still exists); else the only instrument, if there is
+   * just one; else none, and the engineer chooses it in step 2.
+   */
+  async function defaultSetPoints(profile) {
+    const test = profile.tests?.[profile.defaultTest];
+    if (!test) return [];
+    const [jobs, references] = await Promise.all([store.listJobs(), store.listReferences()]);
+    const existing = new Set(references.map((r) => r.id));
+    const lastUsed = (setpoint) => {
+      for (const j of jobs) { // newest first
+        if (j.profile !== profile.code) continue;
+        const sp = j.setPoints.find((x) => Number(x.setpoint) === Number(setpoint) && existing.has(x.referenceId));
+        if (sp) return sp.referenceId;
+      }
+      return references.length === 1 ? references[0].id : null;
+    };
+    return test.points.map((p) => ({
+      id: newId('sp'), setpoint: p.setpoint, tolerance: p.tolerance, referenceId: lastUsed(p.setpoint), data: null, window: null,
+    }));
+  }
+
   router.post('/', async (req, res) => {
     const fields = readJobFields(req.body);
     const profileCode = await profileFor(fields, req.body);
     checkHours(fields, profileCode);
     const now = new Date().toISOString();
     const job = { id: newId('job'), profile: profileCode, ...fields, setPoints: [], createdAt: now, updatedAt: now };
+    job.setPoints = await defaultSetPoints(profiles[profileCode]);
     res.status(201).json(await store.saveJob(job));
   });
 
@@ -286,6 +313,9 @@ export function jobRoutes(store, { maxUploadBytes }) {
   });
 
   async function resultsFor(job, setPoint) {
+    if (!setPoint.referenceId) {
+      return { setPointId: setPoint.id, setpoint: setPoint.setpoint, tolerance: setPoint.tolerance, unit: profiles[job.profile].unit, ready: false, reason: 'Choose the reference instrument in step 2.' };
+    }
     const reference = await loadReference(setPoint.referenceId);
     const loaded = await loadSetPointReadings(store, job, setPoint, reference);
     const profile = profiles[job.profile];

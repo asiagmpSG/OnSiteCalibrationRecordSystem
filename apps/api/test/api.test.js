@@ -38,6 +38,12 @@ async function call(method, url, body) {
   return { status: res.status, body: res.status === 204 ? null : await res.json() };
 }
 
+/** New jobs start with the profile's default set points; tests that add their own start empty. */
+async function clearSetPoints(job) {
+  for (const sp of job.setPoints) await call('DELETE', `/jobs/${job.id}/set-points/${sp.id}`);
+  return { ...job, setPoints: [] };
+}
+
 async function fileForm(field, name, extra = {}) {
   const form = new FormData();
   const type = name.endsWith('.jpeg') ? 'image/jpeg' : 'text/plain';
@@ -94,6 +100,7 @@ describe('job DOK55 end to end', () => {
       equipment: { name: 'Drying Oven', tag: 'DOK55', manufacturer: 'Thermo Scientific', serialNo: '42809961' },
       calibrationDate: '2026-12-04', recalibrationDate: '2027-12-03', engineer: 'Hamuthesh', approvingOfficer: 'Poh Zi Xing',
     })).body;
+    job = await clearSetPoints(job);
   });
 
   it('keeps the uploaded file byte for byte, starts at the stable point, and offers the (start) note', async () => {
@@ -184,7 +191,7 @@ describe('errors', () => {
 describe('recording duration: 3 or 4 hours', () => {
   it('sets the window end from the start, and moves it when the job changes to 4 h', async () => {
     const ref = (await call('POST', '/references', { name: 'AccuMac', serialNo: 'S-4h', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'accumac-txt' })).body;
-    const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
+    const job = await clearSetPoints((await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body);
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '105', tolerance: '2', referenceId: ref.id })).body;
     const up = await call('POST', `/jobs/${job.id}/set-points/${sp.id}/file`, await fileForm('file', '261203 105 deg.txt'));
     expect(up.body.setPoint.window.start).toBe('2026-12-03T20:51:48'); // most stable 3 h
@@ -209,7 +216,7 @@ describe('recording duration: 3 or 4 hours', () => {
 
   it('clears a window that no longer fits when the job changes to 4 h, and fills it again at 3 h', async () => {
     const ref = (await call('POST', '/references', { name: 'testo', serialNo: 'S-4h-b', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'testo440-csv', channel: '°C TC [498]' })).body;
-    const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
+    const job = await clearSetPoints((await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body);
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '300', tolerance: '6', referenceId: ref.id })).body;
     await call('POST', `/jobs/${job.id}/set-points/${sp.id}/file`, await fileForm('file', '261204 300 deg.csv'));
 
@@ -235,7 +242,7 @@ describe('recording duration: 3 or 4 hours', () => {
 describe('automatic start of the recording window', () => {
   it('starts at the stable point by default, offers the (start) note, and records the engineer\'s own choice', async () => {
     const ref = (await call('POST', '/references', { name: 'AccuMac', serialNo: 'S-auto', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'accumac-txt' })).body;
-    const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
+    const job = await clearSetPoints((await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body);
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '50', tolerance: '2', referenceId: ref.id })).body;
     const up = await call('POST', `/jobs/${job.id}/set-points/${sp.id}/file`, await fileForm('file', '261203 50 deg.txt'));
     expect(up.body.setPoint.window.start).toBe('2026-12-03T11:27:13');
@@ -252,7 +259,7 @@ describe('automatic start of the recording window', () => {
 
   it('leaves the start to the engineer when the typed readings are too short', async () => {
     const ref = (await call('POST', '/references', { name: 'Manual', serialNo: 'S-man', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'manual' })).body;
-    const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
+    const job = await clearSetPoints((await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body);
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '50', tolerance: '2', referenceId: ref.id })).body;
     const rows = [['10:00:00', '48.0'], ['10:10:00', '49.9'], ['10:20:00', '50.0'], ['10:30:00', '50.0']].map(([time, value]) => ({ time, value }));
     const res = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/manual`, { recordingDate: '2026-12-01', rows });
@@ -263,7 +270,7 @@ describe('automatic start of the recording window', () => {
 
   it('prefers a window where every reading is within tolerance', async () => {
     const ref = (await call('POST', '/references', { name: 'Manual', serialNo: 'S-move', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'manual' })).body;
-    const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
+    const job = await clearSetPoints((await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body);
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '50', tolerance: '2', referenceId: ref.id })).body;
     const values = ['40.0', '51.95', '52.05', ...Array.from({ length: 22 }, (_, i) => (i % 2 ? '51.8' : '51.9'))];
     const rows = values.map((value, i) => ({ time: `${String(10 + Math.floor(i / 6)).padStart(2, '0')}:${String((i % 6) * 10).padStart(2, '0')}:00`, value }));
@@ -273,5 +280,37 @@ describe('automatic start of the recording window', () => {
     const results = (await call('GET', `/jobs/${job.id}/set-points/${sp.id}/results`)).body;
     expect(results.readingsOutsideTolerance).toBe(0);
 
+  });
+});
+
+describe('new drying oven jobs start with the Performance Check set points', () => {
+  it('adds 50 ± 2, 105 ± 2 and 300 ± 6, with the reference used last time for each', async () => {
+    const accu = (await call('POST', '/references', { name: 'AccuMac', serialNo: 'S-def-a', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'accumac-txt' })).body;
+    const tc = (await call('POST', '/references', { name: 'Thermocouple', serialNo: 'S-def-t', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'testo440-csv' })).body;
+    const first = await clearSetPoints((await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body);
+    await call('POST', `/jobs/${first.id}/set-points`, { setpoint: '50', tolerance: '2', referenceId: accu.id });
+    await call('POST', `/jobs/${first.id}/set-points`, { setpoint: '300', tolerance: '6', referenceId: tc.id });
+
+    const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
+    expect(job.setPoints.map((sp) => [sp.setpoint, sp.tolerance])).toEqual([['50', '2'], ['105', '2'], ['300', '6']]);
+    const ref = Object.fromEntries(job.setPoints.map((sp) => [sp.setpoint, sp.referenceId]));
+    expect(ref['50']).toBe(accu.id);
+    expect(ref['300']).toBe(tc.id);
+  });
+
+  it('leaves the reference to choose when it is not known, and asks for it before data', async () => {
+    const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
+    const sp = job.setPoints.find((s) => s.setpoint === '105');
+    if (sp.referenceId === null) {
+      const res = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}/manual`, { recordingDate: '2026-12-01', rows: [{ time: '10:00:00', value: '105' }] });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/Choose the reference instrument/);
+      const results = (await call('GET', `/jobs/${job.id}/results`)).body;
+      expect(results.setPoints.find((r) => r.setPointId === sp.id).reason).toMatch(/reference instrument/);
+    }
+    // A reference can then be chosen.
+    const accu = (await call('POST', '/references', { name: 'AccuMac', serialNo: 'S-def-b', certificateNo: 'C', dueDate: '2027-01-27', importFormat: 'accumac-txt' })).body;
+    const put = await call('PUT', `/jobs/${job.id}/set-points/${sp.id}`, { setpoint: '105', tolerance: '2', referenceId: accu.id });
+    expect(put.body.referenceId).toBe(accu.id);
   });
 });

@@ -28,6 +28,8 @@ export const dryingOven = {
     intervalSeconds: 10 * 60,
   },
   reportDecimals: 'source',
+  // Set points a new job starts with (user decision, 8 Dec 2026); can be changed in step 2.
+  defaultTest: 'performance',
   tests: {
     performance: {
       label: 'Performance Check',

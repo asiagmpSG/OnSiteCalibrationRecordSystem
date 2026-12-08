@@ -3,11 +3,12 @@ import { api } from '../api.js';
 import ErrorBox from './ErrorBox.jsx';
 
 /**
- * Add one set point, or all points of the profile's test
+ * Add one set point, or (when the job has none) all points of the profile's test
  * (drying oven Performance Check: 50 / 105 / 300 °C) with the chosen reference.
+ * New jobs already start with the test's points (server).
  * The reference can be changed per set point afterwards, until data is added.
  */
-export default function AddSetPoints({ jobId, references, profile, onAdded }) {
+export default function AddSetPoints({ jobId, references, profile, onAdded, showTests = true }) {
   const [setpoint, setSetpoint] = useState('');
   const [tolerance, setTolerance] = useState('');
   const [referenceId, setReferenceId] = useState(references[0]?.id ?? '');
@@ -44,6 +45,7 @@ export default function AddSetPoints({ jobId, references, profile, onAdded }) {
         <label>Tolerance (± °C)<input value={tolerance} onChange={(e) => setTolerance(e.target.value)} size={6} /></label>
         <button type="button" disabled={busy || !setpoint || !tolerance} onClick={() => add([{ setpoint, tolerance }])}>Add</button>
       </div>
+      {showTests && (
       <div className="inline wrap">
         <span className="muted">Or add all points:</span>
         {Object.entries(profile.tests).map(([key, test]) => (
@@ -52,6 +54,7 @@ export default function AddSetPoints({ jobId, references, profile, onAdded }) {
           </button>
         ))}
       </div>
+      )}
       <ErrorBox message={error} />
     </div>
   );

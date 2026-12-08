@@ -23,6 +23,12 @@ async function call(method, url, body) {
   return { status: res.status, body: res.status === 204 ? null : await res.json() };
 }
 
+/** New jobs start with the profile's default set points; tests that add their own start empty. */
+async function clearSetPoints(job) {
+  for (const sp of job.setPoints) await call('DELETE', `/jobs/${job.id}/set-points/${sp.id}`);
+  return { ...job, setPoints: [] };
+}
+
 beforeAll(async () => {
   dataDir = await mkdtemp(path.join(tmpdir(), 'agmp-eq-'));
   await seedEquipmentIfEmpty(createStore(dataDir));
@@ -87,7 +93,7 @@ describe('generated results statement', () => {
   it('makes no "within" claim when a reading is outside tolerance, and warns', async () => {
     // 10 Apr 2026 testo file at 300 °C: one reading of 306.1 (deviation +6.1, tolerance ± 6).
     const ref = (await call('POST', '/references', { name: 'TC', serialNo: 'S', certificateNo: 'C', dueDate: '2027-01-01', importFormat: 'testo440-csv' })).body;
-    const job = (await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body;
+    const job = await clearSetPoints((await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' } })).body);
     const sp = (await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '300', tolerance: '6', referenceId: ref.id })).body;
     const form = new FormData();
     const file = fileURLToPath(new URL('./fixtures/testo-2026-04-10/20260410_140406_log.csv', import.meta.url));

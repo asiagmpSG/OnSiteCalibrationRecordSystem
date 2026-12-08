@@ -224,7 +224,7 @@ table.list td.act, table.list th.act { width: 80px; text-align: right; white-spa
 .ok-box { background: #ecfdf5; border: 1px solid #10b981; border-radius: 8px; padding: 10px 16px; margin-bottom: 16px; font-size: 13px; }
 .report-cta { display: flex; align-items: center; gap: 14px; margin: 8px 0 16px; }
 .button.big { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; padding: 10px 20px; }
-.row-between .inline-label { gap: 10px; }
+.recording-choice { display: flex; align-items: center; gap: 10px; }
 
 .start-source { margin: 2px 0 4px; gap: 10px; }
 .tag { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
@@ -312,9 +312,9 @@ table.list.plain { border: 0; border-radius: 0; min-width: 640px; }
 .search input, .search input:focus { width: 100%; height: 100%; border: 0; box-shadow: none; min-width: 0; }
 table.list.jobs th, table.list.plain th { white-space: nowrap; }
 .sp-grid .show-readings { align-self: flex-start; }
-.shell { align-content: flex-start; align-items: stretch; }
 @media (max-width: 760px) {
-  .shell { min-height: 0; }
+  .shell { min-height: 0; align-content: flex-start; }
   .page { padding: 18px 16px 40px; }
 }
 table.list.jobs a.strong { white-space: nowrap; }
+select.needs-choice { border-color: var(--amber); background: #fffbeb; }

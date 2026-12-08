@@ -27,7 +27,7 @@ export default function SetPointsStep({ job, references, profile, onSaveJob, onC
     <div className="card">
       <div className="row-between">
         <h2>Set points</h2>
-        <div className="inline-label">
+        <div className="recording-choice">
           <span className="muted">Recording per set point</span>
           <div className="segmented">
             {options.map((h) => (
@@ -60,7 +60,7 @@ export default function SetPointsStep({ job, references, profile, onSaveJob, onC
       )}
 
       {references.length > 0 && (
-        <AddSetPoints jobId={job.id} references={references} profile={profile} onAdded={onChanged} />
+        <AddSetPoints jobId={job.id} references={references} profile={profile} onAdded={onChanged} showTests={job.setPoints.length === 0} />
       )}
     </div>
   );
@@ -70,7 +70,7 @@ function SetPointRow({ job, setPoint, references, run }) {
   const [editing, setEditing] = useState(false);
   const [setpoint, setSetpoint] = useState(setPoint.setpoint);
   const [tolerance, setTolerance] = useState(setPoint.tolerance);
-  const [referenceId, setReferenceId] = useState(setPoint.referenceId);
+  const [referenceId, setReferenceId] = useState(setPoint.referenceId ?? references[0]?.id ?? '');
   const reference = references.find((r) => r.id === setPoint.referenceId);
 
   if (!editing) {
@@ -78,7 +78,20 @@ function SetPointRow({ job, setPoint, references, run }) {
       <tr>
         <td><b>{setPoint.setpoint} °C</b></td>
         <td>± {setPoint.tolerance} °C</td>
-        <td>{reference ? reference.name : <span className="bad">missing</span>}{setPoint.data && <span className="muted small"> · has data</span>}</td>
+        <td>
+          {reference ? reference.name : (
+            <select
+              className="needs-choice"
+              aria-label={`Reference instrument for ${setPoint.setpoint} °C`}
+              value=""
+              onChange={(e) => e.target.value && run(() => api.updateSetPoint(job.id, setPoint.id, { setpoint: setPoint.setpoint, tolerance: setPoint.tolerance, referenceId: e.target.value }))}
+            >
+              <option value="">Choose reference instrument…</option>
+              {references.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.serialNo})</option>)}
+            </select>
+          )}
+          {setPoint.data && <span className="muted small"> · has data</span>}
+        </td>
         <td className="act">
           <button type="button" className="icon" title="Edit" onClick={() => setEditing(true)}><PencilIcon /></button>
           <button

@@ -23,7 +23,13 @@ async function call(method, url, body) {
     headers: body && !isForm ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
   });
-  return res.json();
+  return res.status === 204 ? null : res.json();
+}
+
+/** New jobs start with the profile's default set points; tests that add their own start empty. */
+async function clearSetPoints(job) {
+  for (const sp of job.setPoints) await call('DELETE', `/jobs/${job.id}/set-points/${sp.id}`);
+  return { ...job, setPoints: [] };
 }
 
 async function form(field, name) {
@@ -51,6 +57,7 @@ beforeAll(async () => {
     calibrationDate: '2026-12-04', recalibrationDate: '2027-12-03', engineer: 'Hamuthesh', approvingOfficer: 'Poh Zi Xing',
   });
   jobId = job.id;
+  await clearSetPoints(job);
   const sp50 = await call('POST', `/jobs/${jobId}/set-points`, { setpoint: '50', tolerance: '2', referenceId: accumac.id });
   const sp105 = await call('POST', `/jobs/${jobId}/set-points`, { setpoint: '105', tolerance: '2', referenceId: accumac.id });
   const sp300 = await call('POST', `/jobs/${jobId}/set-points`, { setpoint: '300', tolerance: '6', referenceId: tc.id });
