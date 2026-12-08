@@ -1,30 +1,33 @@
 # Auto-start test recordings (fake data, AccuMac .txt format)
 
-All files are dated 8 Dec 2026 (from the file name) and use 10-minute readings. None has (start)/(end) notes, so the app must find the start itself.
+All files are dated 8 Dec 2026 (from the file name) and use 10-minute readings. None has (start)/(end) notes.
 
-How to test: make one job with set points 50 °C (± 2), 105 °C (± 2) and 300 °C (± 6) on the AccuMac reference, recording 3 h.
-In step 3, upload a file on the matching set point, note the START the app picks, then use **Replace data** for the next file.
+Rule being tested (user decision, 8 Dec 2026): the recording window is the **most stable 3 hours** of the whole recording
+(smallest spread = highest − lowest reading). Windows with every reading within tolerance come first; on a tie, the earliest.
 
-| File | Set point | Situation | What an engineer would pick | Why | App picked |
+How to test: one job with set points 50 °C (± 2), 105 °C (± 2) and 300 °C (± 6) on the AccuMac reference, recording **3 h**.
+In step 3, upload a file on the matching set point, compare the START with the table, then use **Replace data** for the next file.
+
+| File | Set point | Situation | Expected START | Why | App picked |
 |---|---|---|---|---|---|
-| 261208 A01 50 deg clean warm-up.txt | 50 ± 2 °C | Clean warm-up | 4th reading (49.91) | Warm-up ends at 49.62 → 49.91; from 49.91 on it is flat. | |
-| 261208 A02 50 deg overshoot quick.txt | 50 ± 2 °C | Overshoot, settles in 20 min | 4th reading (51.30) | Overshoots to 54.58, comes down 52.27 → 51.30, then flat around 51.2. | |
-| 261208 A03 50 deg overshoot slow.txt | 50 ± 2 °C | Overshoot, settles over ~1 h | about the 9th reading (50.43) | Comes down slowly 56.1 → 50.4; the steps get smaller until ~50.43, then flat. | |
-| 261208 A04 105 deg already stable.txt | 105 ± 2 °C | Already stable when recording started | 1st reading | No warm-up in the file. | |
-| 261208 A05 105 deg door opened then 3h.txt | 105 ± 2 °C | Door opened after 2 h; 3+ h stable after | 16th reading (first ~105.1 after the dip) | Dip to 98.4 (door). Only the part after recovery has 3 h. 104.95 is still recovering. | |
-| 261208 A06 105 deg door opened no 3h.txt | 105 ± 2 °C | Door opened; no 3 h stable stretch | no window (engineer must decide / repeat) | 2 h stable before the dip, 2 h after: neither is 3 h. | |
-| 261208 A07 300 deg slow creep.txt | 300 ± 6 °C | Slow creep at the end of warm-up (like DOK55 300 °C) | 3rd reading (302.4) — what the DOK55 engineer chose | Big jumps to 302.4, then creeps +0.3, +0.2, +0.2 for 30 min. | |
-| 261208 A08 300 deg noisy.txt | 300 ± 6 °C | Noisy thermocouple, no warm-up (like the 10 Apr testo file) | 1st reading | Noise ±1.2 °C all the way; nothing settles further. | |
-| 261208 A09 50 deg fail avoidable.txt | 50 ± 2 °C | First stable readings just outside tolerance | 4th reading (first 51.8) — start moved later | 52.10 and 52.05 are outside ± 2; starting at 51.8 avoids them and 3 h still fit. | |
-| 261208 A10 50 deg fail unavoidable.txt | 50 ± 2 °C | One spike outside tolerance in the only 3 h | 2nd reading; the 52.60 fail shows | Recording is just over 3 h after warm-up; every possible window includes the spike. | |
-| 261208 A11 50 deg too short.txt | 50 ± 2 °C | Recording too short (2.5 h stable) | no window | Only ~2 h 20 min of stable readings. | |
-| 261208 A12 50 deg controller retuned.txt | 50 ± 2 °C | Level shifts by 0.8 °C after 1.5 h (oven retuned) | after the shift (first ~50.0) | Steady at 49.2, then moves up to 50.0 and stays there 3+ h. | |
-| 261208 A13 105 deg cooling down.txt | 105 ± 2 °C | Cooling down from a higher temperature | 6th reading (105.12) | Comes down from 141; 105.40 → 105.12 is the last settling step. | |
-| 261208 A14 50 deg controller hunting.txt | 50 ± 2 °C | Controller hunts ± 0.6 °C (40-min cycle) | 2nd reading (49.3) or 3rd | After warm-up it swings ±0.6 regularly; that IS its steady state. | |
-| 261208 A15 50 deg across midnight.txt | 50 ± 2 °C | Recording runs past midnight | 3rd reading (49.85) | Times go 23:50 → 00:00; the date should roll over. | |
-| 261208 A16 50 deg unreadable reading.txt | 50 ± 2 °C | One unreadable reading (----) in the middle | 3rd reading (49.9); the unreadable one is flagged | Checks the app does not break or treat it as a jump. | |
+| 261208 A01 50 deg clean warm-up.txt | 50 ± 2 °C | Clean warm-up | reading 5: 09:40:02 (49.99) | Warm-up 38.2 → 49.91; the steadiest 3 h start just after 49.91. | |
+| 261208 A02 50 deg overshoot quick.txt | 50 ± 2 °C | Overshoot, settles in 20 min | reading 5: 11:28:59 (51.29) | Overshoot to 54.58 and back; steadiest after it has settled around 51.2. | |
+| 261208 A03 50 deg overshoot slow.txt | 50 ± 2 °C | Overshoot, settles over ~1 h | reading 11: 10:10:06 (50.39) | Comes down slowly 56.1 → 50.4; steadiest once it has stopped falling. | |
+| 261208 A04 105 deg already stable.txt | 105 ± 2 °C | Already stable when recording started | reading 1: 13:00:00 (105.14) | No warm-up; the whole file is steady. | |
+| 261208 A05 105 deg door opened then 3h.txt | 105 ± 2 °C | Door opened after 2 h; 3+ h stable after | reading 16: 11:30:09 (105.13) | Door opened (98.4); only the part after recovery has 3 steady hours. | |
+| 261208 A06 105 deg door opened no 3h.txt | 105 ± 2 °C | Door opened; no 3 h stable stretch | reading 3: 09:20:01 (105.13) | No 3 h without the door dip; the steadiest window includes it, so the fail shows. | |
+| 261208 A07 300 deg slow creep.txt | 300 ± 6 °C | Slow creep at the end of warm-up (like DOK55 300 °C) | reading 4: 11:49:13 (302.7) | Big jumps to 302.4, then creeps up 0.3, 0.2, 0.2; steadiest starts a little after. | |
+| 261208 A08 300 deg noisy.txt | 300 ± 6 °C | Noisy thermocouple, no warm-up (like the 10 Apr testo file) | reading 1: 10:50:00 (304.8) | Noise ± 1.2 °C throughout; every window is about as steady. | |
+| 261208 A09 50 deg fail avoidable.txt | 50 ± 2 °C | First stable readings just outside tolerance | reading 4: 09:30:01 (51.85) | 52.10 and 52.05 are outside ± 2; the steadiest passing window starts after them. | |
+| 261208 A10 50 deg fail unavoidable.txt | 50 ± 2 °C | One spike outside tolerance in the only 3 h | reading 2: 09:10:00 (49.80) | Every 3 h includes the 52.60 spike, so the fail shows; the warm-up is left out. | |
+| 261208 A11 50 deg too short.txt | 50 ± 2 °C | Recording too short (2.5 h stable) | no window | Only ~2 h 20 min of steady readings. | |
+| 261208 A12 50 deg controller retuned.txt | 50 ± 2 °C | Level shifts by 0.8 °C after 1.5 h (oven retuned) | reading 14: 10:10:07 (50.01) | Steady at 49.2, then moves to 50.0; the steadiest 3 h are after the shift. | |
+| 261208 A13 105 deg cooling down.txt | 105 ± 2 °C | Cooling down from a higher temperature | reading 6: 14:50:03 (105.12) | Comes down from 141; steadiest from 105.12 on. | |
+| 261208 A14 50 deg controller hunting.txt | 50 ± 2 °C | Controller hunts ± 0.6 °C (40-min cycle) | reading 3: 09:20:01 (49.99) | Swings ± 0.6 °C regularly; that is its steady state. | |
+| 261208 A15 50 deg across midnight.txt | 50 ± 2 °C | Recording runs past midnight | reading 4: 23:00:01 (49.93) | Times pass midnight (date rolls over); 49.85 is still a bit low, so it starts at 49.93. | |
+| 261208 A16 50 deg unreadable reading.txt | 50 ± 2 °C | One unreadable reading (----) in the middle | reading 4: 09:30:01 (49.99) | One unreadable reading (----) is flagged and skipped. | |
 
-Reading numbers count from the first line of data (1st reading = first time in the file).
+Reading numbers count from the first line of data (reading 1 = first time in the file).
 
 ## Readings in each file
 
