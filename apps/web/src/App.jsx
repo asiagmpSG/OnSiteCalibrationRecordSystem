@@ -3,6 +3,7 @@ import JobsPage from './pages/JobsPage.jsx';
 import JobPage from './pages/JobPage.jsx';
 import ReferencesPage from './pages/ReferencesPage.jsx';
 import EquipmentPage from './pages/EquipmentPage.jsx';
+import { JobsIcon, EquipmentIcon, ThermometerIcon } from './components/icons.jsx';
 
 /**
  * Page switching by the part of the address after "#":
@@ -34,18 +35,20 @@ export default function App() {
   else if (jobMatch) page = <JobPage key={jobMatch[1]} jobId={jobMatch[1] === 'new' ? null : jobMatch[1]} step={jobMatch[2] ? Number(jobMatch[2]) : 1} />;
   else page = <JobsPage />;
 
+  const jobsActive = path === '/' || Boolean(jobMatch);
   return (
-    <>
-      <header className="topbar">
-        <img src="/api/assets/agmp-logo.png" alt="Asia GMP" className="topbar-logo" />
-        <span className="topbar-title">On-site Calibration (prototype)</span>
-        <nav>
-          <a href="#/" className={path === '/' || jobMatch ? 'active' : ''}>Jobs</a>
-          <a href="#/equipment" className={path === '/equipment' ? 'active' : ''}>Equipment</a>
-          <a href="#/references" className={path === '/references' ? 'active' : ''}>Reference instruments</a>
-        </nav>
-      </header>
+    <div className="shell">
+      <nav className="sidebar" aria-label="Main">
+        <a href="#/" className="sidebar-brand">
+          <img src="/api/assets/agmp-logo.png" alt="Asia GMP" />
+          <span>On-site<br />Calibration</span>
+        </a>
+        <a href="#/" className={`side-link ${jobsActive ? 'active' : ''}`}><JobsIcon /> Jobs</a>
+        <a href="#/equipment" className={`side-link ${path === '/equipment' ? 'active' : ''}`}><EquipmentIcon /> Equipment</a>
+        <a href="#/references" className={`side-link ${path === '/references' ? 'active' : ''}`}><ThermometerIcon /> Reference instruments</a>
+        <div className="sidebar-foot">Prototype · data saved on this computer</div>
+      </nav>
       <main className="page">{page}</main>
-    </>
+    </div>
   );
 }

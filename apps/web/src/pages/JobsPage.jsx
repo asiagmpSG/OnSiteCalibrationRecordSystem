@@ -2,42 +2,103 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { formatDate } from '../format.js';
 import ErrorBox from '../components/ErrorBox.jsx';
+import { PlusIcon, SearchIcon } from '../components/icons.jsx';
+
+/**
+ * Where a job is, from the counts the server sends (display only):
+ * step reached, status label and the four progress segments
+ * (Details, Set points, Readings, Report).
+ */
+function jobState(job) {
+  const { setPoints = 0, withWindow = 0 } = job.progress ?? {};
+  if (setPoints === 0) return { key: 'progress', step: 2, label: 'Set points needed', segments: ['done', 'todo', 'todo', 'todo'] };
+  if (withWindow < setPoints) {
+    return { key: 'progress', step: 3, label: `Readings ${withWindow} of ${setPoints}`, segments: ['done', 'done', withWindow > 0 ? 'part' : 'todo', 'todo'] };
+  }
+  return { key: 'ready', step: 4, label: 'Ready to issue', segments: ['done', 'done', 'done', 'done'] };
+}
+
+const FILTERS = [
+  { key: 'all', label: 'All' },
+  { key: 'progress', label: 'In progress' },
+  { key: 'ready', label: 'Ready to issue' },
+];
 
 export default function JobsPage() {
   const [jobs, setJobs] = useState(null);
   const [error, setError] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     api.listJobs().then(setJobs).catch((e) => setError(e.message));
   }, []);
 
+  const rows = (jobs ?? []).map((job) => ({ job, state: jobState(job) }));
+  const count = (key) => rows.filter((r) => key === 'all' || r.state.key === key).length;
+  const term = search.trim().toLowerCase();
+  const shown = rows.filter(({ job, state }) =>
+    (filter === 'all' || state.key === filter)
+    && (!term || [job.equipment.name, job.equipment.tag, job.reportNo, job.jobNo, job.customer].some((v) => String(v ?? '').toLowerCase().includes(term))));
+
   return (
     <>
       <div className="page-head">
-        <h1>Jobs</h1>
-        <a className="button primary" href="#/jobs/new">New job</a>
+        <div>
+          <h1>Jobs</h1>
+          <p className="muted">Calibration jobs and their reports</p>
+        </div>
+        <span className="spacer" />
+        <label className="search">
+          <SearchIcon />
+          <input aria-label="Search jobs" placeholder="Search equipment or report no." value={search} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+        <a className="button primary with-icon" href="#/jobs/new"><PlusIcon /> New job</a>
       </div>
+
+      <div className="chips" role="tablist" aria-label="Filter jobs">
+        {FILTERS.map((f) => (
+          <button key={f.key} type="button" role="tab" aria-selected={filter === f.key} className={`chip ${filter === f.key ? 'on' : ''}`} onClick={() => setFilter(f.key)}>
+            {f.label} · {count(f.key)}
+          </button>
+        ))}
+      </div>
+
       <ErrorBox message={error} />
       {jobs === null && !error && <p className="muted">Loading…</p>}
       {jobs?.length === 0 && <p className="muted">No jobs yet. Click "New job" to start.</p>}
       {jobs?.length > 0 && (
-        <table className="list">
-          <thead>
-            <tr><th>Report No.</th><th>Job No.</th><th>Customer</th><th>Equipment</th><th>Calibration date</th><th></th></tr>
-          </thead>
-          <tbody>
-            {jobs.map((job) => (
-              <tr key={job.id} onClick={() => { window.location.hash = `#/jobs/${job.id}`; }} className="clickable">
-                <td>{job.reportNo || <span className="muted">-</span>}</td>
-                <td>{job.jobNo}</td>
-                <td>{job.customer}</td>
-                <td>{job.equipment.name}{job.equipment.tag ? ` (${job.equipment.tag})` : ''}</td>
-                <td>{formatDate(job.calibrationDate)}</td>
-                <td><a href={api.reportUrl(job.id)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Report</a></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="card flush scroll-x">
+          <table className="list jobs">
+            <thead>
+              <tr><th>Equipment</th><th>Report No.</th><th>Customer</th><th>Calibration date</th><th>Progress</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              {shown.map(({ job, state }) => (
+                <tr key={job.id} className="clickable" onClick={() => { window.location.hash = `#/jobs/${job.id}/${state.step}`; }}>
+                  <td>
+                    <a href={`#/jobs/${job.id}/${state.step}`} className="strong" onClick={(e) => e.stopPropagation()}>
+                      {job.equipment.name}{job.equipment.tag ? ` ${job.equipment.tag}` : ''}
+                    </a>
+                    <div className="muted small">
+                      {[job.equipment.manufacturer, job.equipment.serialNo].filter(Boolean).join(' · ') || 'Manufacturer not entered'}
+                    </div>
+                  </td>
+                  <td>{job.reportNo || <span className="muted">-</span>}</td>
+                  <td>{job.customer}</td>
+                  <td>{formatDate(job.calibrationDate)}</td>
+                  <td>
+                    <div className="progress" aria-label={`Step ${state.step} of 4`}>
+                      {state.segments.map((seg, i) => <span key={i} className={seg} />)}
+                    </div>
+                  </td>
+                  <td><span className={`status ${state.key}`}>{state.label}</span></td>
+                </tr>
+              ))}
+              {shown.length === 0 && <tr><td colSpan={6} className="muted">No jobs match.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );

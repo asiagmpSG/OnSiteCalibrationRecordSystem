@@ -6,7 +6,7 @@ import JobForm from '../components/JobForm.jsx';
 import SetPointsStep from '../components/SetPointsStep.jsx';
 import SetPointCard from '../components/SetPointCard.jsx';
 import ReportStep from '../components/ReportStep.jsx';
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from '../components/icons.jsx';
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, FileIcon } from '../components/icons.jsx';
 
 const STEPS = ['Details', 'Set points', 'Readings', 'Report'];
 
@@ -79,11 +79,20 @@ export default function JobPage({ jobId, step: stepParam }) {
 
   return (
     <>
+      <div className="crumbs"><a href="#/">Jobs</a> / {job ? `${job.equipment.name}${job.equipment.tag ? ` ${job.equipment.tag}` : ''}` : 'New job'}</div>
       <div className="page-head">
-        <h1>
-          {job ? `${job.equipment.name}${job.equipment.tag ? ` ${job.equipment.tag}` : ''}` : 'New job'}
-          {job?.reportNo && <span className="muted"> · Report {job.reportNo}</span>}
-        </h1>
+        <div>
+          <h1>{job ? `${job.equipment.name}${job.equipment.tag ? ` ${job.equipment.tag}` : ''}` : 'New job'}</h1>
+          {job && (
+            <p className="muted">
+              {[job.reportNo && `Report ${job.reportNo}`, job.jobNo && `Job ${job.jobNo}`, job.customer?.name, `${hours} h per set point`].filter(Boolean).join(' · ')}
+            </p>
+          )}
+        </div>
+        <span className="spacer" />
+        {job && (
+          <a className="button with-icon" href={api.reportUrl(job.id)} target="_blank" rel="noreferrer"><FileIcon /> Preview report</a>
+        )}
       </div>
 
       <nav className="stepper">

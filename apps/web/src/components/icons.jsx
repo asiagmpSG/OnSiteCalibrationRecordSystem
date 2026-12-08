@@ -19,3 +19,8 @@ export const CheckIcon = () => <Svg><path d="M5 12l5 5L19 7" /></Svg>;
 export const ArrowLeftIcon = () => <Svg><path d="M19 12H5M11 6l-6 6 6 6" /></Svg>;
 export const ArrowRightIcon = () => <Svg><path d="M5 12h14M13 6l6 6-6 6" /></Svg>;
 export const FileIcon = () => <Svg><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6" /></Svg>;
+export const JobsIcon = () => <Svg><path d="M9 4h6l1 2h3v14H5V6h3z" /><path d="M9 12h6M9 16h4" /></Svg>;
+export const EquipmentIcon = () => <Svg><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></Svg>;
+export const ThermometerIcon = () => <Svg><path d="M12 3v10" /><circle cx="12" cy="17" r="4" /></Svg>;
+export const SearchIcon = () => <Svg><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></Svg>;
+export const WarningIcon = () => <Svg><path d="M12 3l10 18H2z" /><path d="M12 10v5M12 18h.01" /></Svg>;

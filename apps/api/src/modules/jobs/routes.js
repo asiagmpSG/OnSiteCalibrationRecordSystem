@@ -70,7 +70,11 @@ export function jobRoutes(store, { maxUploadBytes }) {
 
   router.get('/', async (req, res) => {
     const jobs = await store.listJobs();
-    res.json(jobs.map(({ id, reportNo, jobNo, customer, equipment, calibrationDate, updatedAt }) => ({ id, reportNo, jobNo, customer: customer.name, equipment, calibrationDate, updatedAt })));
+    // progress: how far each job is, for the jobs list (set points, and how many have a recording window).
+    res.json(jobs.map(({ id, reportNo, jobNo, customer, equipment, calibrationDate, updatedAt, setPoints }) => ({
+      id, reportNo, jobNo, customer: customer.name, equipment, calibrationDate, updatedAt,
+      progress: { setPoints: setPoints.length, withWindow: setPoints.filter((sp) => sp.window).length },
+    })));
   });
 
   /** The profile comes from the selected equipment, or the request, or the drying oven default. */

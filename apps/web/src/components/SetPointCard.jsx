@@ -5,7 +5,7 @@ import ErrorBox from './ErrorBox.jsx';
 import IssueList from './IssueList.jsx';
 import ReadingsTable from './ReadingsTable.jsx';
 import DataInput from './DataInput.jsx';
-import { GridIcon } from './icons.jsx';
+import { GridIcon, CheckIcon, WarningIcon } from './icons.jsx';
 
 /**
  * Step 3, one set point: its data (file or typed), the recording window and the results.
@@ -49,66 +49,74 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
   const auto = readings?.autoStart;
 
   return (
-    <div className="setpoint">
-      <div className="setpoint-head">
-        <h3>{setPoint.setpoint} °C <span className="muted">± {setPoint.tolerance} °C</span></h3>
-        <span className="muted">{reference ? `${reference.name} (${reference.serialNo})` : 'Reference instrument missing'}</span>
+    <>
+      <ErrorBox message={error} />
+      <div className="sp-grid">
+        <section className="card">
+          <div className="card-head">
+            <h2>Readings</h2>
+            <span className="muted small">{reference ? `${reference.name} (${reference.serialNo})` : 'Reference instrument missing'}</span>
+          </div>
+          {reference && (
+            <DataInput
+              key={setPoint.id}
+              reference={reference}
+              data={data}
+              readingCount={readings?.readingCount}
+              intervalSeconds={intervalSeconds}
+              onUpload={(file, recordingDate) => run(() => api.uploadDataFile(jobId, setPoint.id, file, recordingDate))}
+              onManual={(recordingDate, rows) => run(() => api.saveManualReadings(jobId, setPoint.id, recordingDate, rows))}
+            />
+          )}
+          {readings && <IssueList issues={readings.issues} />}
+        </section>
+
+        {readings && (
+          <section className="card">
+            <div className="card-head">
+              <h2>Recording window</h2>
+              {setPoint.window && SOURCE[setPoint.windowSource] && <span className={`tag ${setPoint.windowSource}`}>{SOURCE[setPoint.windowSource]}</span>}
+            </div>
+            {setPoint.window ? (
+              <>
+                <div className="window-times">
+                  <span className="badge start">START</span> <b>{formatDateTime(setPoint.window.start)}</b>
+                  <span className="arrow">→</span>
+                  <span className="badge end">END</span> <b>{formatDateTime(setPoint.window.end)}</b>
+                </div>
+                {results?.ready && <div className="muted small">{formatDuration(results.durationSeconds)} · {results.readingCount} readings</div>}
+                <WindowStrip readings={readings.readings} window={setPoint.window} />
+              </>
+            ) : (
+              <div className="check-box small">
+                No recording window: the recording is shorter than {hours} hours.
+                {auto?.issues.length > 0 && <IssueList issues={auto.issues} />}
+              </div>
+            )}
+            <button type="button" className="small show-readings" onClick={() => setShowReadings((v) => !v)}>
+              <GridIcon /> {showReadings ? 'Hide readings' : `Show all ${readings.readingCount} readings`}
+            </button>
+          </section>
+        )}
       </div>
 
-      <ErrorBox message={error} />
-
-      <section className="panel-section">
-        <h4>1. Readings</h4>
-        {reference && (
-          <DataInput
-            key={setPoint.id}
-            reference={reference}
-            data={data}
-            readingCount={readings?.readingCount}
-            intervalSeconds={intervalSeconds}
-            onUpload={(file, recordingDate) => run(() => api.uploadDataFile(jobId, setPoint.id, file, recordingDate))}
-            onManual={(recordingDate, rows) => run(() => api.saveManualReadings(jobId, setPoint.id, recordingDate, rows))}
-          />
-        )}
-        {readings && <IssueList issues={readings.issues} />}
-      </section>
-
-      {readings && (
-        <section className="panel-section">
-          <h4>2. Recording window ({hours} h)</h4>
-          {setPoint.window ? (
-            <div className="window-bar">
-              <div className="window-times">
-                <span className="badge start">START</span> <b>{formatDateTime(setPoint.window.start)}</b>
-                <span className="arrow">→</span>
-                <span className="badge end">END</span> <b>{formatDateTime(setPoint.window.end)}</b>
-                {results?.ready && <span className="muted"> · {formatDuration(results.durationSeconds)} · {results.readingCount} readings</span>}
-              </div>
-              {SOURCE[setPoint.windowSource] && <span className={`tag ${setPoint.windowSource}`}>{SOURCE[setPoint.windowSource]}</span>}
-            </div>
-          ) : (
-            <div className="check-box small">
-              No recording window: the recording is shorter than {hours} hours.
-              {auto?.issues.length > 0 && <IssueList issues={auto.issues} />}
-            </div>
-          )}
-          <button type="button" className="small show-readings" onClick={() => setShowReadings((v) => !v)}>
-            <GridIcon /> {showReadings ? 'Hide readings' : `Show all ${readings.readingCount} readings`}
-          </button>
-          {showReadings && <ReadingsTable readings={readings.readings} window={setPoint.window} setpoint={setPoint.setpoint} tolerance={setPoint.tolerance} />}
-        </section>
+      {readings && showReadings && (
+        <div className="card">
+          <ReadingsTable readings={readings.readings} window={setPoint.window} setpoint={setPoint.setpoint} tolerance={setPoint.tolerance} />
+        </div>
       )}
 
       {results?.ready && (
-        <section className="panel-section">
-          <h4>3. Results</h4>
+        <section className="card">
+          <h2>Results</h2>
           <div className="figures">
             <Figure label="Maximum" value={results.rounded.max} />
             <Figure label="Minimum" value={results.rounded.min} />
             <Figure label="Average" value={results.rounded.mean} />
             <Figure label="Largest deviation" value={results.exact.largestDeviation} note={`tolerance ± ${results.tolerance}`} />
           </div>
-          <p className={results.readingsOutsideTolerance > 0 ? 'bad' : 'ok'}>
+          <p className={`result-line ${results.readingsOutsideTolerance > 0 ? 'bad' : 'ok'}`}>
+            {results.readingsOutsideTolerance === 0 ? <CheckIcon /> : <WarningIcon />}
             {results.readingsOutsideTolerance === 0
               ? `All ${results.readingCount} readings are within ± ${results.tolerance} °C of the set point.`
               : `${results.readingsOutsideTolerance} of ${results.readingCount} readings are outside ± ${results.tolerance} °C of the set point.`}
@@ -116,6 +124,24 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
           <IssueList issues={results.issues} />
         </section>
       )}
+    </>
+  );
+}
+
+/**
+ * Where the window sits in the whole recording, as a shaded band on a strip
+ * (display only: positions from the reading times).
+ */
+function WindowStrip({ readings, window }) {
+  const times = readings.filter((r) => r.timestamp).map((r) => Date.parse(r.timestamp));
+  if (times.length < 2) return null;
+  const first = times[0];
+  const span = times[times.length - 1] - first || 1;
+  const left = ((Date.parse(window.start) - first) / span) * 100;
+  const width = ((Date.parse(window.end) - Date.parse(window.start)) / span) * 100;
+  return (
+    <div className="window-strip" aria-hidden="true">
+      <span style={{ left: `${left}%`, width: `${width}%` }} />
     </div>
   );
 }
