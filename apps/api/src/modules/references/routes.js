@@ -10,6 +10,8 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png'];
 /** Fields of a reference instrument, read from a request body. */
 function readReferenceFields(body) {
   return {
+    // Code in the lab's reference list (A, B, … or CR001). Empty = the serial number.
+    code: v.text(body, 'code'),
     name: v.text(body, 'name', { required: true }),
     model: v.text(body, 'model'),
     serialNo: v.text(body, 'serialNo', { required: true }),
@@ -71,11 +73,13 @@ export function referenceRoutes(store, { maxUploadBytes }) {
     const reference = await loadReference(req.params.id);
     const image = reference.certificateImages.find((i) => i.storedName === req.params.storedName);
     if (!image) throw notFound('Image not found.');
-    res.sendFile(store.referenceImagePath(reference.id, image.storedName));
+    const file = await store.readReferenceImage(reference.id, image.storedName);
+    if (!file) throw notFound('Image not found.');
+    res.type(file.mime).send(file.buffer);
   });
 
   router.delete('/:id/images/:storedName', async (req, res) => {
-    // Removes the image from the list; the file itself stays on disk.
+    // Removes the image from the list; the image itself stays in the database (marked removed).
     const reference = await loadReference(req.params.id);
     const before = reference.certificateImages.length;
     reference.certificateImages = reference.certificateImages.filter((i) => i.storedName !== req.params.storedName);

@@ -1,3 +1,4 @@
+import { APPROVER_ROLES, hasFullAccess } from '../auth/auth.js';
 import { loadSetPointReadings, setPointResults, recordingSeconds } from '../jobs/readings.js';
 import { formatDate, joinWithAnd, signed } from './format.js';
 
@@ -6,7 +7,8 @@ import { formatDate, joinWithAnd, signed } from './format.js';
  * set point, report text, and warnings for the reviewer (shown on screen only).
  * Nothing here changes stored data.
  */
-export async function buildReportData(store, job, profile) {
+/** user: who is logged in (decides whose sign box is clickable). */
+export async function buildReportData(store, job, profile, user = null) {
   const warnings = [];
   const references = [];
   const setPoints = [];
@@ -64,10 +66,15 @@ export async function buildReportData(store, job, profile) {
     if (!job[idField]) cannotSign = `Choose the ${label.toLowerCase()} in step 1 to sign here.`;
     else if (!employee) cannotSign = `${label} not found in the employee list.`;
     else if (!employee.signature) cannotSign = `${employee.name} has no signature image yet (Employees page).`;
+    else if (user?.employeeId !== job[idField]) cannotSign = `Waiting for ${employee.name} to sign.`;
+    else if (role === 'approvingOfficer' && !APPROVER_ROLES.includes(user.role)) cannotSign = 'Only the Head Calibration Engineer or Management can sign as approving officer.';
+    else if (job.engineerId === job.approvingOfficerId) cannotSign = 'The engineer and the approving officer must be different people (step 1).';
     signers[role] = {
       // Printed name: as signed; else the employee's current "name on report"; else as typed on the job.
       name: signed?.name ?? employee?.reportName ?? job[role],
       signed: signed && { url: `/api/employees/${encodeURIComponent(signed.employeeId)}/signatures/${encodeURIComponent(signed.storedName)}`, signedAt: signed.signedAt },
+      // The person who signed, or the Head Calibration Engineer / Management, can remove it.
+      canRemove: Boolean(signed && user && (signed.employeeId === user.employeeId || hasFullAccess(user))),
       cannotSign,
     };
     if (!signed) warnings.push(`${label}: not signed yet.`);

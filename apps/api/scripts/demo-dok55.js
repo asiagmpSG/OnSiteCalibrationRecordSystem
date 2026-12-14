@@ -4,22 +4,24 @@
  *
  *   npm run demo:dok55 -w @agmp/api
  *
- * Data is saved in the normal data folder (apps/api/data), so you can open the
- * job.json and the stored files afterwards. Running it again creates another job;
- * reference instruments are reused if their serial number already exists.
+ * Data is saved in the database (DATABASE_URL in apps/api/.env). Running it again
+ * creates another job; reference instruments are reused if their serial number already exists.
  */
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../src/app.js';
 import { config } from '../src/config.js';
 import { createStore } from '../src/store.js';
+import { createPool } from '../src/db/pool.js';
 import { seedEquipmentIfEmpty } from '../src/seed/msd-drying-ovens.js';
 
 const fixtures = new URL('../test/fixtures/dok55/', import.meta.url);
 const fixturePath = (name) => fileURLToPath(new URL(name, fixtures));
 
-await seedEquipmentIfEmpty(createStore(config.dataDir));
-const server = createApp(config).listen(0);
+const pool = createPool(config.databaseUrl);
+const store = createStore(pool);
+await seedEquipmentIfEmpty(store);
+const server = createApp({ store, maxUploadBytes: config.maxUploadBytes }).listen(0);
 const base = `http://localhost:${server.address().port}/api`;
 
 async function call(method, path, body) {
@@ -88,6 +90,9 @@ try {
     // Method and results text are generated from the job (see the report).
   });
 
+  // New jobs start with the profile's default set points; replace them with the DOK55 ones.
+  for (const sp of job.setPoints) await call('DELETE', `/jobs/${job.id}/set-points/${sp.id}`);
+
   const sp50 = await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '50', tolerance: '2', referenceId: accumac.id });
   const sp105 = await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '105', tolerance: '2', referenceId: accumac.id });
   const sp300 = await call('POST', `/jobs/${job.id}/set-points`, { setpoint: '300', tolerance: '6', referenceId: thermocouple.id });
@@ -105,7 +110,7 @@ try {
   const { setPoints } = await call('GET', `/jobs/${job.id}/results`);
 
   console.log(`\nJob ${job.id}  Report ${job.reportNo}  ${job.equipment.name} (${job.equipment.tag})`);
-  console.log(`Saved in ${config.dataDir}\n`);
+  console.log(`Saved in the database (${new URL(config.databaseUrl).host})\n`);
   for (const r of setPoints) {
     console.log(`Set point ${r.setpoint} °C (±${r.tolerance})  window ${r.window.start} to ${r.window.end}  readings ${r.readingCount}`);
     console.log(`  Maximum ${r.rounded.max}   Minimum ${r.rounded.min}   Average ${r.rounded.mean}   Largest deviation ${r.exact.largestDeviation}`);
@@ -121,4 +126,5 @@ try {
   process.exitCode = 1;
 } finally {
   server.close();
+  await pool.end();
 }

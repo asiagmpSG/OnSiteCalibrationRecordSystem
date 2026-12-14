@@ -2,9 +2,10 @@ import { Router } from 'express';
 import multer from 'multer';
 import { toSeconds } from '@agmp/calc-engine';
 import { newId, isValidId } from '../../store.js';
+import { APPROVER_ROLES, hasFullAccess, checkPassword } from '../auth/auth.js';
 import { dateFromFilename, getAdapter } from '../import/adapters/index.js';
 import { profiles } from '../../profiles/drying-oven.js';
-import { badRequest, notFound } from '../../lib/errors.js';
+import { badRequest, notFound, forbidden } from '../../lib/errors.js';
 import * as v from '../../lib/validate.js';
 import { parseFile, loadSetPointReadings, setPointResults, recordingSeconds, windowForStart, autoStart, applyAutoWindow } from './readings.js';
 
@@ -129,13 +130,23 @@ export function jobRoutes(store, { maxUploadBytes }) {
 
   const ROLES = { engineer: 'engineerId', approvingOfficer: 'approvingOfficerId' };
 
-  /** Chosen employees: check they exist and print their "name on report". */
-  async function applyEmployees(fields) {
+  /**
+   * Chosen employees: check they exist and print their "name on report".
+   * A newly chosen approving officer must have a Head Calibration Engineer or Management login,
+   * and can't also be the engineer (user decision 14 Dec 2026). An older job keeps its approver.
+   */
+  async function applyEmployees(fields, previous = null) {
     for (const [role, idField] of Object.entries(ROLES)) {
       if (!fields[idField]) continue;
       const employee = isValidId(fields[idField]) ? await store.getEmployee(fields[idField]) : null;
       if (!employee) throw badRequest(`Employee ${fields[idField]} not found.`);
+      if (role === 'approvingOfficer' && fields[idField] !== previous?.approvingOfficerId && !APPROVER_ROLES.includes(employee.role)) {
+        throw badRequest(`${employee.name} can't be the approving officer: only the Head Calibration Engineer or Management can approve.`);
+      }
       fields[role] = employee.reportName;
+    }
+    if (fields.engineerId && fields.engineerId === fields.approvingOfficerId) {
+      throw badRequest('The calibration engineer and the approving officer must be different people.');
     }
   }
 
@@ -157,7 +168,7 @@ export function jobRoutes(store, { maxUploadBytes }) {
   router.put('/:id', async (req, res) => {
     const job = await loadJob(req.params.id);
     const fields = readJobFields(req.body);
-    await applyEmployees(fields);
+    await applyEmployees(fields, job);
     // A signature belongs to the person: a different engineer or approving officer clears it.
     for (const [role, idField] of Object.entries(ROLES)) {
       if (job.signatures?.[role] && job.signatures[role].employeeId !== fields[idField]) delete job.signatures[role];
@@ -186,8 +197,9 @@ export function jobRoutes(store, { maxUploadBytes }) {
   });
 
   // ---- Signing (on the report page) ----
-  // The job's engineer / approving officer signs with their current signature image.
-  // The stored file name is kept, so a later new signature image doesn't change this report.
+  // Only the person chosen on the job signs, logged in as themselves, after typing their password again.
+  // The approving officer must have a Head Calibration Engineer or Management login.
+  // Their current signature image is copied, so a later new image doesn't change this report.
 
   router.post('/:id/signatures/:role', async (req, res) => {
     const job = await loadJob(req.params.id);
@@ -195,12 +207,23 @@ export function jobRoutes(store, { maxUploadBytes }) {
     if (!idField) throw notFound(`No signer "${req.params.role}".`);
     const label = req.params.role === 'engineer' ? 'calibration engineer' : 'approving officer';
     if (!job[idField]) throw badRequest(`Choose the ${label} in step 1 (Details) first.`);
+    const user = req.session.user;
+    if (user.employeeId !== job[idField]) throw forbidden(`Only the ${label} chosen on this job can sign here.`);
     const employee = await store.getEmployee(job[idField]);
     if (!employee) throw badRequest(`The ${label} is no longer in the employee list.`);
+    if (req.params.role === 'approvingOfficer' && !APPROVER_ROLES.includes(user.role)) {
+      throw forbidden('Only the Head Calibration Engineer or Management can sign as approving officer.');
+    }
+    if (job.engineerId && job.engineerId === job.approvingOfficerId) {
+      throw badRequest('The calibration engineer and the approving officer must be different people.');
+    }
     if (!employee.signature) throw badRequest(`${employee.name} has no signature image yet. Add one on the Employees page.`);
+    const wrong = await checkPassword(store, user, req.body?.password);
+    if (wrong) throw badRequest(wrong);
+    await store.keepEmployeeSignature(employee);
     job.signatures = {
       ...job.signatures,
-      [req.params.role]: { employeeId: employee.id, name: employee.reportName, storedName: employee.signature.storedName, sha256: employee.signature.sha256, signedAt: new Date().toISOString() },
+      [req.params.role]: { employeeId: employee.id, name: employee.reportName, storedName: employee.signature.storedName, sha256: employee.signature.sha256, signedAt: new Date().toISOString(), userId: user.id },
     };
     res.json(await saveJob(job));
   });
@@ -208,6 +231,11 @@ export function jobRoutes(store, { maxUploadBytes }) {
   router.delete('/:id/signatures/:role', async (req, res) => {
     const job = await loadJob(req.params.id);
     if (!ROLES[req.params.role]) throw notFound(`No signer "${req.params.role}".`);
+    // The person who signed, or the Head Calibration Engineer / Management, can remove a signature.
+    const signed = job.signatures?.[req.params.role];
+    if (signed && signed.employeeId !== req.session.user.employeeId && !hasFullAccess(req.session.user)) {
+      throw forbidden('Only the person who signed, or the Head Calibration Engineer or Management, can remove this signature.');
+    }
     if (job.signatures) delete job.signatures[req.params.role];
     res.json(await saveJob(job));
   });

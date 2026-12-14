@@ -6,6 +6,8 @@ import HomePage from './pages/HomePage.jsx';
 import CustomersPage from './pages/CustomersPage.jsx';
 import UnitPage from './pages/UnitPage.jsx';
 import EmployeesPage from './pages/EmployeesPage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import { api } from './api.js';
 import { HomeIcon, BuildingIcon, JobsIcon, ThermometerIcon, PeopleIcon } from './components/icons.jsx';
 
 /**
@@ -33,7 +35,22 @@ function useHashPath() {
   return path;
 }
 
+/** Everything needs a login: check who is logged in first, show the login page if nobody. */
 export default function App() {
+  const [user, setUser] = useState(undefined); // undefined = checking, null = logged out
+  useEffect(() => {
+    api.me().then(setUser).catch(() => setUser(null));
+    const onLoggedOut = () => setUser(null);
+    window.addEventListener('agmp:logged-out', onLoggedOut);
+    return () => window.removeEventListener('agmp:logged-out', onLoggedOut);
+  }, []);
+
+  if (user === undefined) return null;
+  if (user === null) return <LoginPage onLogin={setUser} />;
+  return <Shell user={user} onLogout={async () => { await api.logout().catch(() => {}); setUser(null); }} />;
+}
+
+function Shell({ user, onLogout }) {
   const fullPath = useHashPath();
   const [path, query = ''] = fullPath.split('?');
   const params = new URLSearchParams(query);
@@ -70,7 +87,11 @@ export default function App() {
         <a href="#/jobs" className={`side-link ${jobsActive ? 'active' : ''}`}><JobsIcon /> Jobs</a>
         <a href="#/references" className={`side-link ${path === '/references' ? 'active' : ''}`}><ThermometerIcon /> Reference instruments</a>
         <a href="#/employees" className={`side-link ${path === '/employees' ? 'active' : ''}`}><PeopleIcon /> Employees</a>
-        <div className="sidebar-foot">Prototype · data saved on this computer</div>
+        <div className="sidebar-user">
+          <div><b>{user.name}</b><br /><span className="muted small">{user.roleLabel}</span></div>
+          <button type="button" className="small" onClick={onLogout}>Log out</button>
+        </div>
+        <div className="sidebar-foot">Prototype · data saved in the database</div>
       </nav>
       <main className="page">{page}</main>
     </div>

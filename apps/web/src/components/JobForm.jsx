@@ -138,15 +138,16 @@ export default function JobForm({ job, equipment, employees = [], presetEquipmen
         <label>Job No.<input value={form.jobNo} onChange={set('jobNo')} /></label>
         <label>Customer *<input value={form.customerName} onChange={set('customerName')} required /></label>
         <label>Customer address (one line per row)<textarea rows={3} value={form.customerAddress} onChange={set('customerAddress')} /></label>
-        <label>Customer email<input type="email" value={form.customerEmail} onChange={set('customerEmail')} placeholder="name@company.com" /></label>
         <label>Equipment *<input value={form.equipmentName} onChange={set('equipmentName')} required /></label>
         <label>Equipment ID / tag<input value={form.equipmentTag} onChange={set('equipmentTag')} /></label>
         <label>Manufacturer<input value={form.manufacturer} onChange={set('manufacturer')} /></label>
         <label>Serial number<input value={form.serialNo} onChange={set('serialNo')} /></label>
         <label>Calibration date<input type="date" value={form.calibrationDate} onChange={changeCalibrationDate} /></label>
         <label>Recalibration date (calibration date + 1 year − 1 day)<input type="date" value={form.recalibrationDate} onChange={set('recalibrationDate')} /></label>
-        <EmployeeSelect label="Calibration engineer" value={form.engineerId} typed={form.engineer} employees={employees} onChange={set('engineerId')} />
-        <EmployeeSelect label="Approving officer" value={form.approvingOfficerId} typed={form.approvingOfficer} employees={employees} onChange={set('approvingOfficerId')} />
+        <EmployeeSelect label="Calibration engineer" value={form.engineerId} typed={form.engineer} onChange={set('engineerId')}
+          employees={employees.filter((e) => e.role && e.role !== 'hr')} hint="Only employees with a login can sign." />
+        <EmployeeSelect label="Approving officer" value={form.approvingOfficerId} typed={form.approvingOfficer} onChange={set('approvingOfficerId')}
+          employees={employees.filter((e) => APPROVER_ROLES.includes(e.role) && e.id !== form.engineerId)} hint="Head Calibration Engineer or Management." />
       </div>
 
       <ErrorBox message={error} />
@@ -163,7 +164,7 @@ export default function JobForm({ job, equipment, employees = [], presetEquipmen
  * Choose an employee. A name typed on an older job (before the employee list) shows as
  * "not in the employee list" until someone is chosen.
  */
-function EmployeeSelect({ label, value, typed, employees, onChange }) {
+function EmployeeSelect({ label, value, typed, employees, onChange, hint }) {
   return (
     <label>{label}
       <select value={value} onChange={onChange}>
@@ -171,8 +172,12 @@ function EmployeeSelect({ label, value, typed, employees, onChange }) {
         {employees.map((e) => (
           <option key={e.id} value={e.id}>{e.name}</option>
         ))}
+        {value && !employees.some((e) => e.id === value) && <option value={value}>{typed || 'Chosen before'} (can't sign)</option>}
       </select>
-      {employees.length === 0 && <span className="small">No employees yet: add them on the <a href="#/employees">Employees</a> page.</span>}
+      <span className="small muted">{employees.length === 0 ? <>Nobody can be chosen yet. Check logins on the <a href="#/employees">Employees</a> page.</> : hint}</span>
     </label>
   );
 }
+
+// Who may be the approving officer (same rule as the server).
+const APPROVER_ROLES = ['head', 'management'];

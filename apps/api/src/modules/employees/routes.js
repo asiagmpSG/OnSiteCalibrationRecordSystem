@@ -8,13 +8,14 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png'];
 
 /**
  * Employees: who can be the calibration engineer or approving officer on a job.
- *   name        the person's name
+ * Stored in the calibration lab system's employees table (shared with that system on the branch).
+ *   code        employee code (needed for a new employee; unique)
+ *   name        the person's name (short name on the screens)
  *   reportName  how the name is printed on reports and certificates
- *   signature   the current signature image (stored byte for byte; a replaced one stays on disk,
- *               so reports signed with it still show it)
+ *   signature   the current signature image (a replaced one is kept, so reports signed with it still show it)
  *
  * GET  /api/employees
- * POST /api/employees                         { name, reportName }
+ * POST /api/employees                         { code, name, reportName }
  * PUT  /api/employees/:id                     { name, reportName }
  * POST /api/employees/:id/signature           form field "image" (PNG or JPEG)
  * GET  /api/employees/:id/signatures/:file    a signature image (current or earlier)
@@ -40,7 +41,8 @@ export function employeeRoutes(store, { maxUploadBytes }) {
 
   router.post('/', async (req, res) => {
     const now = new Date().toISOString();
-    const employee = { id: newId('emp'), ...readFields(req.body), signature: null, createdAt: now, updatedAt: now };
+    const code = v.text(req.body, 'code', { required: true });
+    const employee = { id: newId('emp'), code, ...readFields(req.body), signature: null, createdAt: now, updatedAt: now };
     res.status(201).json(await store.saveEmployee(employee));
   });
 
@@ -53,16 +55,15 @@ export function employeeRoutes(store, { maxUploadBytes }) {
     const employee = await loadEmployee(req.params.id);
     if (!req.file) throw badRequest('Attach the signature image as form field "image".');
     if (!IMAGE_TYPES.includes(req.file.mimetype)) throw badRequest('The signature must be a PNG or JPEG image.');
-    employee.signature = await store.saveEmployeeSignature(employee.id, req.file.buffer, req.file.originalname);
-    employee.updatedAt = new Date().toISOString();
-    res.status(201).json(await store.saveEmployee(employee));
+    await store.saveEmployeeSignature(employee.id, req.file.buffer, req.file.originalname);
+    res.status(201).json(await store.getEmployee(employee.id));
   });
 
   router.get('/:id/signatures/:storedName', async (req, res) => {
     const employee = await loadEmployee(req.params.id);
-    res.sendFile(store.employeeSignaturePath(employee.id, req.params.storedName), (err) => {
-      if (err && !res.headersSent) res.status(404).json({ error: 'Signature image not found.' });
-    });
+    const image = await store.readEmployeeSignature(employee.id, req.params.storedName);
+    if (!image) throw notFound('Signature image not found.');
+    res.type(image.mime).send(image.buffer);
   });
 
   return router;

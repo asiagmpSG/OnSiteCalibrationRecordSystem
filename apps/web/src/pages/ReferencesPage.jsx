@@ -4,7 +4,7 @@ import { formatDate } from '../format.js';
 import ErrorBox from '../components/ErrorBox.jsx';
 
 const EMPTY = {
-  name: '', model: '', serialNo: '', certificateNo: '', calibrationLab: '', dueDate: '',
+  code: '', name: '', model: '', serialNo: '', certificateNo: '', calibrationLab: '', dueDate: '',
   importFormat: 'accumac-txt', channel: '', dateFormat: 'MM-DD-YY', methodLabel: '',
 };
 
@@ -64,6 +64,7 @@ export default function ReferencesPage() {
               </div>
               <dl className="details">
                 <dt>Serial number</dt><dd>{ref.serialNo}</dd>
+                {ref.code && ref.code !== ref.serialNo && <><dt>Code</dt><dd>{ref.code}</dd></>}
                 {ref.model && <><dt>Model</dt><dd>{ref.model}</dd></>}
                 <dt>Certificate No.</dt><dd>{ref.certificateNo}</dd>
                 {ref.calibrationLab && <><dt>Calibrated by</dt><dd>{ref.calibrationLab}</dd></>}
@@ -93,7 +94,7 @@ function ReferenceForm({ initial, formats, onSave, onCancel }) {
     setError('');
     try {
       await onSave({
-        name: form.name, model: form.model, serialNo: form.serialNo, certificateNo: form.certificateNo,
+        code: form.code, name: form.name, model: form.model, serialNo: form.serialNo, certificateNo: form.certificateNo,
         calibrationLab: form.calibrationLab, dueDate: form.dueDate, importFormat: form.importFormat,
         channel: form.channel, dateFormat: form.dateFormat, methodLabel: form.methodLabel,
       });
@@ -108,13 +109,15 @@ function ReferenceForm({ initial, formats, onSave, onCancel }) {
       <div className="grid-2">
         <label>Name (as printed on the report) *<input value={form.name} onChange={set('name')} required /></label>
         <label>Model<input value={form.model} onChange={set('model')} /></label>
+        <label>Code in the reference list<input value={form.code ?? ''} onChange={set('code')} placeholder="Empty = serial number" /></label>
         <label>Serial number *<input value={form.serialNo} onChange={set('serialNo')} required /></label>
         <label>Certificate No. *<input value={form.certificateNo} onChange={set('certificateNo')} required /></label>
         <label>Calibrated by (laboratory)<input value={form.calibrationLab} onChange={set('calibrationLab')} /></label>
         <label>Recalibration / due date *<input type="date" value={form.dueDate} onChange={set('dueDate')} required /></label>
         <label>Named in the method text as<input value={form.methodLabel} onChange={set('methodLabel')} placeholder="e.g. Reference RTD, thermocouple sensor" /></label>
         <label>Readings come from
-          <select value={form.importFormat} onChange={set('importFormat')}>
+          <select value={form.importFormat} onChange={set('importFormat')} required>
+            {!form.importFormat && <option value="">Choose…</option>}
             {formats.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}
           </select>
         </label>

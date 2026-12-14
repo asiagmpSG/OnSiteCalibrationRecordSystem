@@ -5,6 +5,7 @@ import ErrorBox from './ErrorBox.jsx';
 import IssueList from './IssueList.jsx';
 import ReadingsTable from './ReadingsTable.jsx';
 import DataInput from './DataInput.jsx';
+import WindowGraph from './WindowGraph.jsx';
 import { GridIcon, CheckIcon, WarningIcon } from './icons.jsx';
 
 /**
@@ -88,7 +89,7 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
                   <span className="badge end">END</span> <b>{formatDateTime(setPoint.window.end)}</b>
                 </div>
                 {results?.ready && <div className="muted small">{formatDuration(results.durationSeconds)} · {results.readingCount} readings</div>}
-                <WindowStrip readings={readings.readings} window={setPoint.window} />
+                <WindowGraph readings={readings.readings} window={setPoint.window} setpoint={setPoint.setpoint} tolerance={setPoint.tolerance} />
               </>
             ) : (
               <div className="check-box small">
@@ -128,24 +129,6 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
         </section>
       )}
     </>
-  );
-}
-
-/**
- * Where the window sits in the whole recording, as a shaded band on a strip
- * (display only: positions from the reading times).
- */
-function WindowStrip({ readings, window }) {
-  const times = readings.filter((r) => r.timestamp).map((r) => Date.parse(r.timestamp));
-  if (times.length < 2) return null;
-  const first = times[0];
-  const span = times[times.length - 1] - first || 1;
-  const left = ((Date.parse(window.start) - first) / span) * 100;
-  const width = ((Date.parse(window.end) - Date.parse(window.start)) / span) * 100;
-  return (
-    <div className="window-strip" aria-hidden="true">
-      <span style={{ left: `${left}%`, width: `${width}%` }} />
-    </div>
   );
 }
 

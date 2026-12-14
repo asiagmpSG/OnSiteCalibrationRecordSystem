@@ -53,7 +53,7 @@ export default function EmployeesPage() {
       {employees?.length > 0 && (
         <div className="card flush scroll-x">
           <table className="list jobs">
-            <thead><tr><th>Name</th><th>Name on report / certificate</th><th>Signature</th><th /></tr></thead>
+            <thead><tr><th>Name</th><th>Name on report / certificate</th><th>Login</th><th>Signature</th><th /></tr></thead>
             <tbody>
               {employees.map((e) => (
                 <EmployeeRow key={e.id} employee={e} run={run} />
@@ -67,6 +67,7 @@ export default function EmployeesPage() {
 }
 
 function AddEmployee({ onAdd, onCancel }) {
+  const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [reportName, setReportName] = useState('');
   const [reportNameTouched, setReportNameTouched] = useState(false);
@@ -76,7 +77,7 @@ function AddEmployee({ onAdd, onCancel }) {
   async function submit(event) {
     event.preventDefault();
     setBusy(true);
-    await onAdd({ name, reportName }, file);
+    await onAdd({ code, name, reportName }, file);
     setBusy(false);
   }
 
@@ -84,6 +85,10 @@ function AddEmployee({ onAdd, onCancel }) {
     <form className="card" onSubmit={submit}>
       <h2>Add employee</h2>
       <div className="grid-2">
+        <label>Employee code *
+          <input value={code} required placeholder="e.g. A046" onChange={(e) => setCode(e.target.value)} />
+        </label>
+        <span />
         <label>Name *
           <input value={name} required onChange={(e) => { setName(e.target.value); if (!reportNameTouched) setReportName(e.target.value); }} />
         </label>
@@ -135,6 +140,7 @@ function EmployeeRow({ employee: e, run }) {
           <td>{e.reportName}</td>
         </>
       )}
+      <td>{e.role ? ROLE_LABELS[e.role] ?? e.role : <span className="muted">No login</span>}</td>
       <td>{e.signature ? <img className="signature-thumb" src={api.signatureUrl(e)} alt={`Signature of ${e.name}`} /> : <span className="muted">No signature yet</span>}</td>
       <td className="act">
         {editing ? (
@@ -156,3 +162,5 @@ function EmployeeRow({ employee: e, run }) {
   );
 }
 
+// Login roles of the calibration lab system
+const ROLE_LABELS = { intern: 'Intern', engineer: 'Calibration Engineer', head: 'Head Calibration Engineer', management: 'Management', hr: 'HR' };

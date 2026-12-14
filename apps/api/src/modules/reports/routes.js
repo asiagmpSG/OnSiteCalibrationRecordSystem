@@ -14,7 +14,7 @@ export function reportRoutes(store) {
   router.get('/:id/report', async (req, res) => {
     const job = await store.getJob(req.params.id);
     if (!job) throw notFound(`Job ${req.params.id} not found.`);
-    const data = await buildReportData(store, job, profiles[job.profile]);
+    const data = await buildReportData(store, job, profiles[job.profile], req.session.user);
     res.type('html').send(renderReportHtml(data));
   });
 

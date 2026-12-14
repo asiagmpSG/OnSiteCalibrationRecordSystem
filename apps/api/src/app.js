@@ -1,7 +1,6 @@
 import express from 'express';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createStore } from './store.js';
 import { referenceRoutes } from './modules/references/routes.js';
 import { employeeRoutes } from './modules/employees/routes.js';
 import { jobRoutes } from './modules/jobs/routes.js';
@@ -10,16 +9,20 @@ import { equipmentRoutes } from './modules/equipment/routes.js';
 import { profiles } from './profiles/drying-oven.js';
 import { adapters } from './modules/import/adapters/index.js';
 import { errorHandler, notFound } from './lib/errors.js';
+import { sessionMiddleware, requireLogin, authRoutes } from './modules/auth/auth.js';
 
 /**
- * Build the Express app. Kept separate from server.js so tests can start it
- * on a temporary data folder.
+ * Build the Express app. Kept separate from server.js so scripts and tests can start it
+ * with their own store (database connection).
  */
-export function createApp({ dataDir, maxUploadBytes = 20 * 1024 * 1024 }) {
-  const store = createStore(dataDir);
+export function createApp({ store, maxUploadBytes = 20 * 1024 * 1024 }) {
   const app = express();
 
+  app.set('trust proxy', 1); // behind Render's proxy: lets secure cookies work
   app.use(express.json({ limit: '2mb' }));
+  app.use(sessionMiddleware(store.pool));
+  app.use(requireLogin);
+  app.use('/api', authRoutes(store));
 
   // Index: lists every address, so opening /api in a browser shows what is available.
   app.get('/api', (req, res) => {
@@ -27,6 +30,9 @@ export function createApp({ dataDir, maxUploadBytes = 20 * 1024 * 1024 }) {
       name: 'Asia GMP calibration API (prototype)',
       routes: [
         'GET  /api/health',
+        'POST /api/login',
+        'POST /api/logout',
+        'GET  /api/me',
         'GET  /api/profiles',
         'GET  /api/import-formats',
         'GET  /api/equipment',

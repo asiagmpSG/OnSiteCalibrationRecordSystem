@@ -12,6 +12,8 @@ async function request(method, url, body) {
   });
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
+  // Logged out (session ended): the app shows the login page again.
+  if (res.status === 401 && url !== '/login' && url !== '/me') window.dispatchEvent(new Event('agmp:logged-out'));
   if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
   return data;
 }
@@ -26,6 +28,10 @@ function fileForm(field, file, extra = {}) {
 }
 
 export const api = {
+  me: () => request('GET', '/me'),
+  login: (login, password) => request('POST', '/login', { login, password }),
+  logout: () => request('POST', '/logout'),
+
   profiles: () => request('GET', '/profiles'),
   importFormats: () => request('GET', '/import-formats'),
 

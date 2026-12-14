@@ -123,6 +123,11 @@ table.data.summary td:nth-child(2) { width: 79.4%; }
 .sign-text span { font-size: 11px; color: #166534; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sign-box:hover { background: #dcfce7; border-style: solid; }
 .sign-box.off { border-color: #9ca3af; background: #f9fafb; color: #4b5563; cursor: default; font-size: 11px; width: 60mm; }
+.sign-form { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; width: 66mm; font: 12px/1.3 sans-serif; }
+.sign-form input { flex: 1 1 30mm; min-width: 0; padding: 4px 6px; border: 1px solid #16a34a; border-radius: 4px; font: inherit; }
+.sign-form button { padding: 4px 8px; border: 1px solid #d1d5db; border-radius: 4px; background: #fff; font: inherit; cursor: pointer; }
+.sign-form button[type=submit] { background: #0f8a3c; border-color: #0f8a3c; color: #fff; }
+.sign-msg { flex-basis: 100%; color: #b91c1c; }
 .sig-remove { position: absolute; right: 0; top: 0; font-size: 11px; background: none; border: 0; color: #b91c1c; text-decoration: underline; cursor: pointer; padding: 0; white-space: nowrap; }
 
 @media screen {

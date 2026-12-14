@@ -8,6 +8,7 @@ export class HttpError extends Error {
 
 export const badRequest = (message) => new HttpError(400, message);
 export const notFound = (message) => new HttpError(404, message);
+export const forbidden = (message) => new HttpError(403, message);
 
 /** Express error handler: known errors become JSON; unknown ones are logged. */
 export function errorHandler(err, req, res, next) {

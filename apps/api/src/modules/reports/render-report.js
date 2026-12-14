@@ -76,7 +76,8 @@ function signatureSlot(signers, role) {
   if (!s) return '<div class="sig-slot"></div>';
   if (s.signed) {
     return `<div class="sig-slot"><img class="sig" src="${esc(s.signed.url)}" alt="Signature">`
-      + `<button type="button" class="screen-only sig-remove" data-sign="${role}" data-action="remove">Remove signature</button></div>`;
+      + (s.canRemove ? `<button type="button" class="screen-only sig-remove" data-sign="${role}" data-action="remove">Remove signature</button>` : '')
+      + '</div>';
   }
   if (s.cannotSign) return `<div class="sig-slot"><div class="screen-only sign-box off">${esc(s.cannotSign)}</div></div>`;
   return `<div class="sig-slot"><button type="button" class="screen-only sign-box" data-sign="${role}">`
@@ -84,18 +85,45 @@ function signatureSlot(signers, role) {
     + `<span class="sign-text"><b>Click to sign</b><span>${esc(s.name)}</span></span></button></div>`;
 }
 
-/** Signing: click a box (or "Remove signature"), the server records it, the page reloads. */
+/**
+ * Signing: click the box, type your password, press Sign; the server checks it and records the
+ * signature, the page reloads. "Remove signature" asks to confirm. None of this prints.
+ */
 function signingScript(jobId) {
   return `<script>
+const signUrl = (role) => '/api/jobs/' + ${JSON.stringify(encodeURIComponent(jobId))} + '/signatures/' + role;
 document.addEventListener('click', async (event) => {
   const button = event.target.closest('[data-sign]');
   if (!button) return;
-  button.disabled = true;
-  const res = await fetch('/api/jobs/' + ${JSON.stringify(encodeURIComponent(jobId))} + '/signatures/' + button.dataset.sign, { method: button.dataset.action === 'remove' ? 'DELETE' : 'POST' });
-  if (res.ok) { location.reload(); return; }
-  const body = await res.json().catch(() => ({}));
-  button.disabled = false;
-  button.textContent = body.error || 'Could not sign.';
+  const role = button.dataset.sign;
+  if (button.dataset.action === 'remove') {
+    if (!confirm('Remove this signature?')) return;
+    const res = await fetch(signUrl(role), { method: 'DELETE' });
+    if (res.ok) return location.reload();
+    const body = await res.json().catch(() => ({}));
+    button.textContent = body.error || 'Could not remove.';
+    return;
+  }
+  const form = document.createElement('form');
+  form.className = 'screen-only sign-form';
+  form.innerHTML = '<input type="password" placeholder="Your password" autocomplete="current-password" required>'
+    + '<button type="submit">Sign</button><button type="button" data-cancel>Cancel</button><span class="sign-msg"></span>';
+  button.replaceWith(form);
+  const input = form.querySelector('input');
+  input.focus();
+  form.querySelector('[data-cancel]').addEventListener('click', () => form.replaceWith(button));
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submit = form.querySelector('[type=submit]');
+    submit.disabled = true;
+    const res = await fetch(signUrl(role), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: input.value }) });
+    if (res.ok) return location.reload();
+    const body = await res.json().catch(() => ({}));
+    submit.disabled = false;
+    input.value = '';
+    input.focus();
+    form.querySelector('.sign-msg').textContent = body.error || 'Could not sign.';
+  });
 });
 </script>`;
 }
