@@ -9,6 +9,10 @@ const time = (iso) => iso.slice(11, 16);
  * The method and results text in the report are generated (exact issued wording); not edited here.
  */
 export default function ReportStep({ job, results, reportText }) {
+  // Display-vs-reference results (water baths) have rows and Pass / Fail instead of max / min / average.
+  const display = results?.some((r) => r.method === 'display');
+  // One reading pair per set point (furnaces): display (a), thermocouple (b), a − b and Pass / Fail.
+  const single = results?.some((r) => r.method === 'single');
   return (
     <>
       {reportText?.warnings.length > 0 ? (
@@ -29,11 +33,42 @@ export default function ReportStep({ job, results, reportText }) {
           <div className="scroll-x">
             <table className="list plain">
               <thead>
-                <tr><th>Set point</th><th>Window</th><th>Max</th><th>Min</th><th>Average</th><th>Result</th></tr>
+                {single ? <tr><th>Set point</th><th>Display (a)</th><th>Thermocouple (b)</th><th>a − b</th><th>Result</th></tr> : display
+                  ? <tr><th>Set point</th><th>Readings</th><th>Largest deviation</th><th>Result</th></tr>
+                  : <tr><th>Set point</th><th>Window</th><th>Max</th><th>Min</th><th>Average</th><th>Result</th></tr>}
               </thead>
               <tbody>
                 {results.map((r) => {
                   const win = job.setPoints.find((sp) => sp.id === r.setPointId)?.window;
+                  if (single) {
+                    return (
+                      <tr key={r.setPointId}>
+                        <td><b>{r.setpoint} °C</b> <span className="muted">± {r.tolerance}</span></td>
+                        {r.ready ? (
+                          <>
+                            <td>{r.row.display}</td>
+                            <td>{r.row.reference}</td>
+                            <td>{r.row.difference}</td>
+                            <td>{r.row.pass ? <span className="status ready">Pass</span> : <span className="status fail">Fail</span>}</td>
+                          </>
+                        ) : <td colSpan={4} className="muted">{r.reason}</td>}
+                      </tr>
+                    );
+                  }
+                  if (display) {
+                    return (
+                      <tr key={r.setPointId}>
+                        <td><b>{r.setpoint} °C</b> <span className="muted">± {r.tolerance}</span></td>
+                        {r.ready ? (
+                          <>
+                            <td>{r.rows.length} (0 to 15 min)</td>
+                            <td>{r.largestDeviation} °C</td>
+                            <td>{r.allWithin ? <span className="status ready">Pass</span> : <span className="status fail">Fail: {r.outside} outside tolerance</span>}</td>
+                          </>
+                        ) : <td colSpan={3} className="muted">{r.reason}</td>}
+                      </tr>
+                    );
+                  }
                   return (
                     <tr key={r.setPointId}>
                       <td><b>{r.setpoint} °C</b> <span className="muted">± {r.tolerance}</span></td>

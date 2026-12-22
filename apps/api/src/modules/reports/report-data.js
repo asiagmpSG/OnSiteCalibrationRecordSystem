@@ -1,5 +1,5 @@
 import { APPROVER_ROLES, hasFullAccess } from '../auth/auth.js';
-import { loadSetPointReadings, setPointResults, recordingSeconds } from '../jobs/readings.js';
+import { loadSetPointReadings, setPointResults, recordingSeconds, displayResults, singleResults } from '../jobs/readings.js';
 import { formatDate, joinWithAnd, signed } from './format.js';
 
 /**
@@ -26,8 +26,20 @@ export async function buildReportData(store, job, profile, user = null) {
     }
     if (!references.some((r) => r.id === reference.id)) references.push(reference);
 
-    const loaded = await loadSetPointReadings(store, job, setPoint, reference);
-    const result = setPointResults(profile, setPoint, loaded, recordingSeconds(job, profile));
+    let result;
+    if (profile.method === 'display') {
+      result = displayResults(profile, setPoint);
+    } else if (profile.method === 'single') {
+      result = singleResults(profile, setPoint);
+      if (result.ready && !result.row.pass) {
+        const r = result.row;
+        const why = [!r.aWithin && 'display (a) outside', !r.bWithin && 'thermocouple (b) outside', !r.diffWithin && 'a − b outside'].filter(Boolean).join(', ');
+        warnings.push(`${label}: Fail (${why} ± ${setPoint.tolerance} °C).`);
+      }
+    } else {
+      const loaded = await loadSetPointReadings(store, job, setPoint, reference);
+      result = setPointResults(profile, setPoint, loaded, recordingSeconds(job, profile));
+    }
     setPoints.push({ setPoint, reference, result });
 
     if (!result.ready) {
@@ -51,6 +63,9 @@ export async function buildReportData(store, job, profile, user = null) {
   for (const ref of references) {
     if (job.calibrationDate && ref.dueDate && ref.dueDate < job.calibrationDate) {
       warnings.push(`${ref.name} (${ref.certificateNo}): certificate was due on ${formatDate(ref.dueDate)}, before the calibration date.`);
+    }
+    if (!ref.dueDate) {
+      warnings.push(`${ref.name} (${ref.certificateNo}): no recalibration date entered, so the Recalibration Date column is empty.`);
     }
     if (ref.certificateImages.length === 0) {
       warnings.push(`${ref.name}: no calibration certificate images uploaded.`);
@@ -80,7 +95,11 @@ export async function buildReportData(store, job, profile, user = null) {
     if (!signed) warnings.push(`${label}: not signed yet.`);
   }
 
-  const generatedResults = defaultResultsText(job, setPoints, profile);
+  const waterBath = profile.report === 'water-bath';
+  // The furnace report has no Method or Results paragraphs (MFJ46 template).
+  const furnace = profile.report === 'furnace';
+  const generatedResults = furnace ? { paragraphs: [], warnings: [] }
+    : waterBath ? waterBathResultsText(setPoints) : defaultResultsText(job, setPoints, profile);
   warnings.push(...generatedResults.warnings);
 
   return {
@@ -91,7 +110,9 @@ export async function buildReportData(store, job, profile, user = null) {
     setPoints,
     // The engineer's own text, if entered, replaces the generated text.
     // Always the generated text in the issued wording (user decision: no hand-edited report text).
-    methodParagraphs: defaultMethodText(job, profile, references),
+    methodParagraphs: furnace ? [] : waterBath ? waterBathMethodText(job, profile) : defaultMethodText(job, profile, references),
+    // Furnace report Comments box: the engineer's text, or "NA" when there is nothing (user decision 22 Dec 2026).
+    comments: job.comments?.trim() ? job.comments.trim() : 'NA',
     resultsParagraphs: generatedResults.paragraphs,
     warnings,
   };
@@ -157,7 +178,7 @@ export function defaultResultsText(job, setPoints, profile = {}) {
   const outside = setPoints.filter((s) => s.result.readingsOutsideTolerance > 0);
   for (const { setPoint, result } of outside) {
     const n = result.readingsOutsideTolerance;
-    warnings.push(`Set point ${setPoint.setpoint} °C: ${n} reading${n === 1 ? '' : 's'} outside ± ${setPoint.tolerance} °C (largest deviation ${result.exact.largestDeviation} °C). ${profile.procedure ?? 'The procedure'} requires all recorded temperatures to be within tolerance, so the report does not state that the results are within tolerance.`);
+    warnings.push(`Set point ${setPoint.setpoint} °C: ${n} reading${n === 1 ? '' : 's'} outside ± ${setPoint.tolerance} °C (largest deviation ${result.exact.largestDeviation} °C). The procedure requires all recorded temperatures to be within tolerance, so the report does not state that the results are within tolerance.`);
   }
   if (outside.length > 0) return { paragraphs: [neutral], warnings };
 
@@ -166,4 +187,63 @@ export function defaultResultsText(job, setPoints, profile = {}) {
     ? `The results of the comparison between Reference Equipment and oven sensor values are within ${tolerances} °C (acceptance temperature deviation).`
     : `The results of the comparison between Reference Equipment and oven sensor values are within ${tolerances} °C respectively (acceptance temperature deviation).`;
   return { paragraphs: [`${sentence} The correction of reference equipment has been applied.`], warnings };
+}
+
+/** "± 1" for one tolerance shared by all set points; "± 1, ± 2" otherwise. */
+function toleranceText(setPoints) {
+  const unique = [...new Set(setPoints.map((s) => String(s.tolerance)))];
+  return unique.map((t) => `± ${t}`).join(', ');
+}
+
+/**
+ * Water bath method text in the exact wording of the Asia GMP water bath report template
+ * (Cal_Report_WBK72.docx). Only the tolerance and the set points come from the job.
+ * Degree sign "°C" as everywhere in the app (the template mixes "°C" and "˚C").
+ *   "This is an on-site calibration between Temperature sensor and Temperature display sensor."
+ *   "Temperature readings from the reference standard and corresponding Temperature values recorded
+ *    by the Temperature display sensor are compared."
+ *   "The acceptance criteria of the calibration is the deviation between reference equipment reading
+ *    and that of the Temperature display sensor should be within ± 1°C."
+ *   "The calibration by comparison method was carried at 3 different temperature set points, namely
+ *    +30°C, +50°C and +70°C. These 3 calibration temperature set points were defined by MSD."
+ */
+export function waterBathMethodText(job, profile) {
+  const sps = job.setPoints;
+  const text = [
+    'This is an on-site calibration between Temperature sensor and Temperature display sensor.',
+    'Temperature readings from the reference standard and corresponding Temperature values recorded by the Temperature display sensor are compared.',
+  ];
+  if (sps.length === 0) return text;
+  text.push(`The acceptance criteria of the calibration is the deviation between reference equipment reading and that of the Temperature display sensor should be within ${toleranceText(sps)}°C.`);
+  const points = joinWithAnd(sps.map((s) => `${signed(s.setpoint)}°C`));
+  const definedBy = profile.pointsDefinedBy;
+  if (sps.length === 1) {
+    text.push(`The calibration by comparison method was carried at the temperature set point of ${points}.${definedBy ? ` This calibration temperature set point was defined by ${definedBy}.` : ''}`);
+  } else {
+    text.push(`The calibration by comparison method was carried at ${sps.length} different temperature set points, namely ${points}.${definedBy ? ` These ${sps.length} calibration temperature set points were defined by ${definedBy}.` : ''}`);
+  }
+  return text;
+}
+
+/**
+ * Water bath results statement, exact template wording (no full stop in the template):
+ *   "The results of the comparison between Reference Equipment and Temperature display sensor values
+ *    are within ± 1°C (acceptance temperature deviation)"
+ * Printed only when every reading of every set point is within tolerance; otherwise no claim
+ * is made and the reviewer is warned.
+ */
+export function waterBathResultsText(setPoints) {
+  const warnings = [];
+  const neutral = 'The reference and display readings for each set point are shown below.';
+  if (setPoints.length === 0) return { paragraphs: [], warnings };
+  if (setPoints.some((s) => !s.result.ready)) return { paragraphs: [neutral], warnings };
+  const failing = setPoints.filter((s) => !s.result.allWithin);
+  for (const { setPoint, result } of failing) {
+    warnings.push(`Set point ${setPoint.setpoint} °C: ${result.outside} reading${result.outside === 1 ? '' : 's'} outside ± ${setPoint.tolerance} °C (largest deviation ${result.largestDeviation} °C), so the report does not state that the results are within tolerance.`);
+  }
+  if (failing.length > 0) return { paragraphs: [neutral], warnings };
+  return {
+    paragraphs: [`The results of the comparison between Reference Equipment and Temperature display sensor values are within ${toleranceText(setPoints.map((s) => s.setPoint))}°C (acceptance temperature deviation)`],
+    warnings,
+  };
 }

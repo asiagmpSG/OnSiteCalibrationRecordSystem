@@ -1,5 +1,6 @@
 /**
- * Calibration settings for MSD drying ovens: the Performance Check of
+ * Calibration settings for MSD drying ovens and ovens (same method, user confirmed 16 Dec 2026):
+ * the Performance Check of
  * MSD WI-4930 v12.0 "Operation of Oven", section 5.5.4.
  *
  * Sources:
@@ -15,10 +16,10 @@
  */
 export const dryingOven = {
   code: 'msd-drying-oven',
-  name: 'Drying oven (MSD)',
+  // Shown on the website: no customer procedure numbers on screens (user decision, 16 Dec 2026).
+  name: 'MSD oven (drying oven / oven)',
   equipmentName: 'Drying Oven',
   testName: 'Performance Check',
-  procedure: 'MSD WI-4930',
   // Used in the method text: "... as defined by MSD (WI-4930)".
   pointsDefinedBy: 'MSD',
   unit: '°C',
@@ -28,6 +29,10 @@ export const dryingOven = {
     intervalSeconds: 10 * 60,
   },
   reportDecimals: 'source',
+  // How readings are taken: a long recording, every reading checked against the set point.
+  method: 'recording',
+  // Report layout: the oven report (DOK55 format).
+  report: 'oven',
   // Set points a new job starts with (user decision, 8 Dec 2026); can be changed in step 2.
   defaultTest: 'performance',
   tests: {
@@ -42,4 +47,3 @@ export const dryingOven = {
   },
 };
 
-export const profiles = { [dryingOven.code]: dryingOven };

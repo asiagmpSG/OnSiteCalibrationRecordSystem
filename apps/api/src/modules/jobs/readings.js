@@ -1,4 +1,4 @@
-import { windowFromMarkers, windowFromStart, findMostStableWindow, calculatePoint } from '@agmp/calc-engine';
+import { compareWithDisplay, compareDisplayAndReference, windowFromMarkers, windowFromStart, findMostStableWindow, calculatePoint } from '@agmp/calc-engine';
 import { getAdapter, dateFromFilename } from '../import/adapters/index.js';
 import { badRequest } from '../../lib/errors.js';
 
@@ -159,4 +159,35 @@ export function setPointResults(profile, setPoint, loaded, durationSeconds = pro
     requiredDurationSeconds: durationSeconds,
   });
   return { ...base, ready: true, importIssues: loaded.issues, ...result };
+}
+
+/**
+ * Results of one set point of a display-vs-reference test (water baths): the readings as typed,
+ * deviation = difference between reference and display (no sign) per row, and pass only when every row is within ± tolerance.
+ * Not stored: always worked out again from the typed readings.
+ */
+export function displayResults(profile, setPoint) {
+  const base = { setPointId: setPoint.id, setpoint: setPoint.setpoint, tolerance: setPoint.tolerance, unit: profile.unit, method: 'display' };
+  if (setPoint.data?.kind !== 'pairs') return { ...base, ready: false, reason: 'No readings yet: enter the reference and display readings.' };
+  const result = compareWithDisplay(setPoint.data.rows, setPoint.tolerance);
+  if (!result.complete) return { ...base, ready: false, reason: 'Not all readings are entered yet.', ...result };
+  return { ...base, ready: true, ...result };
+}
+
+/** The empty reading rows of a display-vs-reference set point (0, 5, 10, 15 minutes). */
+export function emptyPairs(profile) {
+  return profile.display.minutes.map((minute) => ({ minute, reference: '', display: '' }));
+}
+
+/**
+ * One display (a) + thermocouple (b) pair per set point (furnaces). a − b keeps its sign;
+ * Pass only when a and b are each within set point ± tolerance and a − b is within ± tolerance.
+ */
+export function singleResults(profile, setPoint) {
+  const base = { setPointId: setPoint.id, setpoint: setPoint.setpoint, tolerance: setPoint.tolerance, unit: profile.unit, method: 'single' };
+  if (setPoint.data?.kind !== 'single') return { ...base, ready: false, reason: 'No readings yet: enter the display and thermocouple readings.' };
+  const result = compareDisplayAndReference([{ setPoint: setPoint.setpoint, display: setPoint.data.display, reference: setPoint.data.reference }], setPoint.tolerance);
+  const row = result.rows[0];
+  if (!result.complete) return { ...base, ready: false, reason: 'Not all readings are entered yet.', row, issues: result.issues };
+  return { ...base, ready: true, row, issues: result.issues };
 }

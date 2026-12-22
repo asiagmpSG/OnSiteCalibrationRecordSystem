@@ -65,6 +65,18 @@ table.grid th, table.grid td { border: 0.6pt solid #000; padding: 1.2mm 2mm; tex
 table.grid th { font-weight: normal; }
 
 .results-table { margin-bottom: 3mm; font-size: 10pt; }
+/* Water bath report (WBK72 template): bold column heads, readings tables per set point */
+h2.plain { text-decoration: none; }
+h3.bath-sp { margin: 5mm 0 1.5mm; font-weight: bold; }
+table.bath { font-size: 10pt; margin-bottom: 2mm; }
+table.bath th { font-weight: bold; padding: 1mm 1.5mm; }
+table.bath td { padding: 0.9mm 1.5mm; }
+/* Furnace report (MFJ46 template): one row per set point, then a Comments box */
+table.furnace { font-size: 10pt; margin-bottom: 4mm; }
+table.furnace th { padding: 1mm 1.5mm; }
+table.furnace td { padding: 1.5mm; }
+.comments-box { border: 0.6pt solid #000; min-height: 45mm; padding: 2mm 3mm; margin-top: 4mm; font-size: 10pt; }
+.comments-text { margin-top: 1.5mm; white-space: normal; }
 .results-table th, .results-table td { padding: 0.6mm 2mm; }
 .results-table .row-label { width: 26%; }
 

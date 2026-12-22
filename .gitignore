@@ -9,3 +9,6 @@ dist/
 
 # Customer test files (MSD readings, certificate scans): kept out of GitHub until approved
 apps/api/test/fixtures/
+
+# Asia GMP reference certificates (scans): kept out of GitHub until approved
+apps/api/seed-data/

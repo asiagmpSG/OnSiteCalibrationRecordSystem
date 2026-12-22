@@ -114,7 +114,7 @@ function OneCustomer({ data, name, reload }) {
             <a key={type} className="card tile" href={typeHref(name, type)}>
               <div className="tile-top">
                 <span className="tile-icon big"><OvenIcon /></span>
-                <div className="grow"><div className="tile-title">{type}</div><div className="muted small">{profile ? `${profile.procedure} · ${profile.testName}` : ''}</div></div>
+                <div className="grow"><div className="tile-title">{type}</div><div className="muted small">{profile ? profile.testName : ''}</div></div>
               </div>
               <div className="tile-counts">
                 <div><b>{ofType.length}</b><span>units</span></div>

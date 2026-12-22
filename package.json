@@ -15,7 +15,8 @@
     "start": "npm run start -w @agmp/api",
     "demo": "npm run demo:dok55 -w @agmp/api",
     "db:migrate": "npm run db:migrate -w @agmp/api",
-    "db:import-json": "npm run db:import-json -w @agmp/api"
+    "db:import-json": "npm run db:import-json -w @agmp/api",
+    "db:import-references": "npm run db:import-references -w @agmp/api"
   },
   "engines": {
     "node": ">=22.12"

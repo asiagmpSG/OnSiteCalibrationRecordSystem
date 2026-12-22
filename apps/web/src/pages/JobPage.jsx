@@ -5,6 +5,8 @@ import ErrorBox from '../components/ErrorBox.jsx';
 import JobForm from '../components/JobForm.jsx';
 import SetPointsStep from '../components/SetPointsStep.jsx';
 import SetPointCard from '../components/SetPointCard.jsx';
+import BathReadingsCard from '../components/BathReadingsCard.jsx';
+import FurnaceReadingsCard from '../components/FurnaceReadingsCard.jsx';
 import ReportStep from '../components/ReportStep.jsx';
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, FileIcon } from '../components/icons.jsx';
 
@@ -69,7 +71,14 @@ export default function JobPage({ jobId, step: stepParam, presetEquipmentId = nu
   if (jobId && !job) return error ? <ErrorBox message={error} /> : <p className="muted">Loading…</p>;
 
   const profile = profiles.find((p) => p.code === (job?.profile ?? 'msd-drying-oven'));
-  const hours = job?.recordingHours ?? (profile ? profile.recording.durationSeconds / 3600 : 3);
+  // Recording tests (ovens): hours per set point. Display tests (water baths): 15 min at 5-min readings.
+  // Single tests (furnaces): one reading pair per set point after stabilising.
+  const recording = profile?.method === 'recording';
+  const single = profile?.method === 'single';
+  const hours = job?.recordingHours ?? (profile?.recording ? profile.recording.durationSeconds / 3600 : 3);
+  const perSetPoint = recording ? `${hours} h per set point`
+    : single ? `one reading pair per set point, after at least ${profile.stabiliseMinutes ?? 30} min stabilisation`
+      : '15 min per set point, every 5 min';
   const done = {
     1: Boolean(job),
     2: Boolean(job?.setPoints.length),
@@ -87,7 +96,7 @@ export default function JobPage({ jobId, step: stepParam, presetEquipmentId = nu
           <h1>{job ? `${job.equipment.name}${job.equipment.tag ? ` ${job.equipment.tag}` : ''}` : 'New job'}</h1>
           {job && (
             <p className="muted">
-              {[job.reportNo && `Report ${job.reportNo}`, job.jobNo && `Job ${job.jobNo}`, job.customer?.name, `${hours} h per set point`].filter(Boolean).join(' · ')}
+              {[job.reportNo && `Report ${job.reportNo}`, job.jobNo && `Job ${job.jobNo}`, job.customer?.name, perSetPoint].filter(Boolean).join(' · ')}
             </p>
           )}
         </div>
@@ -132,6 +141,8 @@ export default function JobPage({ jobId, step: stepParam, presetEquipmentId = nu
         <>
           {job.setPoints.length === 0 ? (
             <p className="muted">No set points yet. Add them in step 2.</p>
+          ) : single ? (
+            <FurnaceReadingsCard key={job.setPoints.map((s) => `${s.id}${s.referenceId}`).join()} job={job} references={references} onChanged={reloadJob} />
           ) : (
             <>
               <div className="sp-tabs">
@@ -144,21 +155,25 @@ export default function JobPage({ jobId, step: stepParam, presetEquipmentId = nu
                   );
                 })}
               </div>
-              <SetPointCard
-                key={sp.id}
-                jobId={job.id}
-                setPoint={sp}
-                references={references}
-                hours={hours}
-                intervalSeconds={profile.recording.intervalSeconds}
-                onChanged={reloadJob}
-              />
+              {recording ? (
+                <SetPointCard
+                  key={sp.id}
+                  jobId={job.id}
+                  setPoint={sp}
+                  references={references}
+                  hours={hours}
+                  intervalSeconds={profile.recording.intervalSeconds}
+                  onChanged={reloadJob}
+                />
+              ) : (
+                <BathReadingsCard key={sp.id} jobId={job.id} setPoint={sp} references={references} profile={profile} onChanged={reloadJob} />
+              )}
             </>
           )}
           <StepNav
             onBack={() => go(2)}
-            onNext={spIndex >= 0 && spIndex < job.setPoints.length - 1 ? () => setActiveSp(job.setPoints[spIndex + 1].id) : () => go(4)}
-            nextLabel={spIndex >= 0 && spIndex < job.setPoints.length - 1 ? `Next: ${job.setPoints[spIndex + 1].setpoint} °C` : 'Next'}
+            onNext={!single && spIndex >= 0 && spIndex < job.setPoints.length - 1 ? () => setActiveSp(job.setPoints[spIndex + 1].id) : () => go(4)}
+            nextLabel={!single && spIndex >= 0 && spIndex < job.setPoints.length - 1 ? `Next: ${job.setPoints[spIndex + 1].setpoint} °C` : single ? 'Next: Report' : 'Next'}
           />
         </>
       )}

@@ -10,7 +10,8 @@
     "db:migrate": "node --env-file-if-exists=.env src/db/migrate.js",
     "db:import-json": "node --env-file-if-exists=.env scripts/import-json.js",
     "demo:dok55": "node --env-file-if-exists=.env scripts/demo-dok55.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:import-references": "node --env-file-if-exists=.env scripts/import-references.js"
   },
   "dependencies": {
     "@agmp/calc-engine": "*",

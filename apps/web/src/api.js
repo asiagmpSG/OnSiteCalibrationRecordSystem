@@ -66,6 +66,9 @@ export const api = {
     request('POST', `/jobs/${jobId}/set-points/${spId}/file`, fileForm('file', file, { recordingDate })),
   saveManualReadings: (jobId, spId, recordingDate, rows) =>
     request('PUT', `/jobs/${jobId}/set-points/${spId}/manual`, { recordingDate, rows }),
+  // Water baths: reference + display readings at fixed minutes
+  saveFurnaceReadings: (jobId, rows, comments) => request('PUT', `/jobs/${jobId}/single-readings`, { rows, comments }),
+  saveBathReadings: (jobId, spId, rows) => request('PUT', `/jobs/${jobId}/set-points/${spId}/pairs`, { rows }),
   getReadings: (jobId, spId) => request('GET', `/jobs/${jobId}/set-points/${spId}/readings`),
   setWindow: (jobId, spId, start, end) => request('PUT', `/jobs/${jobId}/set-points/${spId}/window`, { start, end }),
   getResults: (jobId, spId) => request('GET', `/jobs/${jobId}/set-points/${spId}/results`),

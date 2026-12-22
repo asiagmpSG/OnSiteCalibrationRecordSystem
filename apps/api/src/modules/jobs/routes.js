@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import multer from 'multer';
-import { toSeconds } from '@agmp/calc-engine';
+import { toSeconds, compareWithDisplay, compareDisplayAndReference } from '@agmp/calc-engine';
 import { newId, isValidId } from '../../store.js';
 import { APPROVER_ROLES, hasFullAccess, checkPassword } from '../auth/auth.js';
 import { dateFromFilename, getAdapter } from '../import/adapters/index.js';
-import { profiles } from '../../profiles/drying-oven.js';
+import { profiles } from '../../profiles/index.js';
 import { badRequest, notFound, forbidden } from '../../lib/errors.js';
 import * as v from '../../lib/validate.js';
-import { parseFile, loadSetPointReadings, setPointResults, recordingSeconds, windowForStart, autoStart, applyAutoWindow } from './readings.js';
+import { parseFile, loadSetPointReadings, setPointResults, recordingSeconds, windowForStart, autoStart, applyAutoWindow, displayResults, singleResults } from './readings.js';
 
 /** Job fields for the report, read from a request body. */
 function readJobFields(body) {
@@ -81,22 +81,32 @@ export function jobRoutes(store, { maxUploadBytes }) {
     // signed: whether the engineer / approving officer have signed (for "waiting for signature").
     res.json(jobs.map(({ id, reportNo, jobNo, customer, equipment, equipmentId, calibrationDate, recalibrationDate, engineer, createdAt, updatedAt, setPoints, signatures }) => ({
       id, reportNo, jobNo, customer: customer.name, equipment, equipmentId: equipmentId ?? null, calibrationDate, recalibrationDate, engineer, createdAt, updatedAt,
-      progress: { setPoints: setPoints.length, withWindow: setPoints.filter((sp) => sp.window).length },
+      // withWindow: set points with finished readings (a recording window, or all display readings typed).
+      progress: { setPoints: setPoints.length, withWindow: setPoints.filter(setPointDone).length },
       signed: { engineer: Boolean(signatures?.engineer), approvingOfficer: Boolean(signatures?.approvingOfficer) },
     })));
   });
 
+  /** The selected register entry, if any. */
+  async function equipmentFor(fields) {
+    if (!fields.equipmentId) return null;
+    const equipment = isValidId(fields.equipmentId) ? await store.getEquipment(fields.equipmentId) : null;
+    if (!equipment) throw badRequest(`Equipment ${fields.equipmentId} not found.`);
+    return equipment;
+  }
+
   /** The profile comes from the selected equipment, or the request, or the drying oven default. */
   async function profileFor(fields, body) {
-    if (fields.equipmentId) {
-      const equipment = isValidId(fields.equipmentId) ? await store.getEquipment(fields.equipmentId) : null;
-      if (!equipment) throw badRequest(`Equipment ${fields.equipmentId} not found.`);
-      return equipment.profile;
-    }
+    const equipment = await equipmentFor(fields);
+    if (equipment) return equipment.profile;
     return v.oneOf(body, 'profile', Object.keys(profiles)) ?? 'msd-drying-oven';
   }
 
   function checkHours(fields, profileCode) {
+    if (!profiles[profileCode].recording) {
+      fields.recordingHours = null; // no long recording (e.g. water baths)
+      return;
+    }
     const options = profiles[profileCode].recording.durationOptionsHours ?? [];
     if (fields.recordingHours !== null && !options.includes(fields.recordingHours)) {
       throw badRequest(`"recordingHours" must be one of: ${options.join(', ')}.`);
@@ -106,13 +116,16 @@ export function jobRoutes(store, { maxUploadBytes }) {
   /**
    * A new job starts with the set points of the profile's default test (drying oven:
    * the Performance Check 50 / 105 / 300 °C), user decision 8 Dec 2026.
+   * Water baths: the set points stored on the bath (MSD's equipment table, user decision 16 Dec 2026).
    * Reference instrument for each: the one used for the same set point on the most recent
    * job of the same profile (if it still exists); else the only instrument, if there is
    * just one; else none, and the engineer chooses it in step 2.
    */
-  async function defaultSetPoints(profile) {
-    const test = profile.tests?.[profile.defaultTest];
-    if (!test) return [];
+  async function defaultSetPoints(profile, equipment = null) {
+    const points = profile.pointsFrom === 'equipment'
+      ? (equipment?.setPoints ?? [])
+      : (profile.tests?.[profile.defaultTest]?.points ?? []);
+    if (points.length === 0) return [];
     const [jobs, references] = await Promise.all([store.listJobs(), store.listReferences()]);
     const existing = new Set(references.map((r) => r.id));
     const lastUsed = (setpoint) => {
@@ -123,7 +136,7 @@ export function jobRoutes(store, { maxUploadBytes }) {
       }
       return references.length === 1 ? references[0].id : null;
     };
-    return test.points.map((p) => ({
+    return points.map((p) => ({
       id: newId('sp'), setpoint: p.setpoint, tolerance: p.tolerance, referenceId: lastUsed(p.setpoint), data: null, window: null,
     }));
   }
@@ -157,7 +170,7 @@ export function jobRoutes(store, { maxUploadBytes }) {
     checkHours(fields, profileCode);
     const now = new Date().toISOString();
     const job = { id: newId('job'), profile: profileCode, ...fields, setPoints: [], createdAt: now, updatedAt: now };
-    job.setPoints = await defaultSetPoints(profiles[profileCode]);
+    job.setPoints = await defaultSetPoints(profiles[profileCode], await equipmentFor(fields));
     res.status(201).json(await store.saveJob(job));
   });
 
@@ -178,7 +191,7 @@ export function jobRoutes(store, { maxUploadBytes }) {
     const durationChanged = fields.recordingHours !== job.recordingHours;
     Object.assign(job, fields);
     // A new 3 h / 4 h choice moves the end of every window that has been set.
-    if (durationChanged) {
+    if (durationChanged && profiles[job.profile].method === 'recording') {
       for (const setPoint of job.setPoints) {
         if (!setPoint.data) continue;
         const reference = await loadReference(setPoint.referenceId);
@@ -287,6 +300,7 @@ export function jobRoutes(store, { maxUploadBytes }) {
   router.post('/:id/set-points/:spId/file', upload.single('file'), async (req, res) => {
     const job = await loadJob(req.params.id);
     const setPoint = findSetPoint(job, req.params.spId);
+    onlyRecording(job);
     const reference = await loadReference(setPoint.referenceId);
     if (reference.importFormat === 'manual') throw badRequest('This reference instrument is set to manual entry; enter the readings instead.');
     if (!req.file) throw badRequest('Attach the data file as form field "file".');
@@ -312,6 +326,7 @@ export function jobRoutes(store, { maxUploadBytes }) {
   router.put('/:id/set-points/:spId/manual', async (req, res) => {
     const job = await loadJob(req.params.id);
     const setPoint = findSetPoint(job, req.params.spId);
+    onlyRecording(job);
     const recordingDate = v.date(req.body, 'recordingDate', { required: true });
     const rows = req.body?.rows;
     if (!Array.isArray(rows) || rows.length === 0) throw badRequest('"rows" must be a list of { time, value }.');
@@ -328,9 +343,70 @@ export function jobRoutes(store, { maxUploadBytes }) {
     res.json({ setPoint, import: summariseImport(loaded) });
   });
 
+  /**
+   * Display-vs-reference readings (water baths): one row per fixed minute (0, 5, 10, 15) with the
+   * reference and display values exactly as typed. Saving replaces the previous rows; empty values
+   * are allowed while entering (the set point is then not finished). Deviation and pass/fail are
+   * worked out by the server, never stored.
+   *   PUT /api/jobs/:id/set-points/:spId/pairs   { rows: [{ minute, reference, display }] }
+   */
+  router.put('/:id/set-points/:spId/pairs', async (req, res) => {
+    const job = await loadJob(req.params.id);
+    const setPoint = findSetPoint(job, req.params.spId);
+    const profile = profiles[job.profile];
+    if (profile.method !== 'display') throw badRequest('This job records readings over time: upload a file or enter the readings instead.');
+    if (!setPoint.referenceId) throw badRequest('Choose the reference instrument for this set point first (step 2, Set points).');
+    const rows = req.body?.rows;
+    if (!Array.isArray(rows)) throw badRequest('"rows" must be a list of { minute, reference, display }.');
+    const byMinute = new Map(rows.map((r) => [Number(r?.minute), r]));
+    const clean = (value) => String(value ?? '').trim().slice(0, 20);
+    setPoint.data = {
+      kind: 'pairs',
+      rows: profile.display.minutes.map((minute) => ({ minute, reference: clean(byMinute.get(minute)?.reference), display: clean(byMinute.get(minute)?.display) })),
+      enteredAt: new Date().toISOString(),
+    };
+    // Typed text that isn't a number is refused straight away, so nothing is guessed later.
+    const bad = compareWithDisplay(setPoint.data.rows, setPoint.tolerance).issues.find((i) => i.severity === 'error');
+    if (bad) throw badRequest(bad.message);
+    await saveJob(job);
+    res.json({ setPoint, results: displayResults(profile, setPoint) });
+  });
+
+  /**
+   * One reading pair per set point (furnaces): the display (a) and the thermocouple (b) for every
+   * set point, saved together with the job's Comments. Values are kept exactly as typed; empty
+   * values are allowed while entering. a − b and pass/fail are worked out by the server, never stored.
+   *   PUT /api/jobs/:id/single-readings   { rows: [{ setPointId, display, reference }], comments }
+   */
+  router.put('/:id/single-readings', async (req, res) => {
+    const job = await loadJob(req.params.id);
+    const profile = profiles[job.profile];
+    if (profile.method !== 'single') throw badRequest('This job does not take one reading pair per set point.');
+    const rows = req.body?.rows;
+    if (!Array.isArray(rows)) throw badRequest('"rows" must be a list of { setPointId, display, reference }.');
+    const clean = (value) => String(value ?? '').trim().slice(0, 20);
+    const bySetPoint = new Map(rows.map((r) => [r?.setPointId, r]));
+    for (const id of bySetPoint.keys()) findSetPoint(job, id);
+    for (const setPoint of job.setPoints) {
+      const row = bySetPoint.get(setPoint.id);
+      if (!row) continue;
+      if (!setPoint.referenceId) throw badRequest(`Choose the reference instrument for ${setPoint.setpoint} °C first (step 2, Set points).`);
+      const data = { kind: 'single', display: clean(row.display), reference: clean(row.reference), enteredAt: new Date().toISOString() };
+      // Typed text that isn't a number is refused straight away, so nothing is guessed later.
+      const bad = compareDisplayAndReference([{ setPoint: setPoint.setpoint, display: data.display, reference: data.reference }], setPoint.tolerance)
+        .issues.find((i) => i.severity === 'error');
+      if (bad) throw badRequest(bad.message);
+      setPoint.data = data;
+    }
+    if (req.body?.comments !== undefined) job.comments = String(req.body.comments ?? '').trim().slice(0, 2000);
+    await saveJob(job);
+    res.json({ job, results: job.setPoints.map((sp) => singleResults(profile, sp)) });
+  });
+
   router.get('/:id/set-points/:spId/readings', async (req, res) => {
     const job = await loadJob(req.params.id);
     const setPoint = findSetPoint(job, req.params.spId);
+    onlyRecording(job);
     const reference = await loadReference(setPoint.referenceId);
     const loaded = await loadSetPointReadings(store, job, setPoint, reference);
     if (!loaded) throw badRequest('No data yet for this set point.');
@@ -352,6 +428,7 @@ export function jobRoutes(store, { maxUploadBytes }) {
   router.put('/:id/set-points/:spId/window', async (req, res) => {
     const job = await loadJob(req.params.id);
     const setPoint = findSetPoint(job, req.params.spId);
+    onlyRecording(job);
     const start = v.timestamp(req.body, 'start');
     let window;
     let auto = null;
@@ -393,6 +470,8 @@ export function jobRoutes(store, { maxUploadBytes }) {
   });
 
   async function resultsFor(job, setPoint) {
+    if (profiles[job.profile].method === 'display') return displayResults(profiles[job.profile], setPoint);
+    if (profiles[job.profile].method === 'single') return singleResults(profiles[job.profile], setPoint);
     if (!setPoint.referenceId) {
       return { setPointId: setPoint.id, setpoint: setPoint.setpoint, tolerance: setPoint.tolerance, unit: profiles[job.profile].unit, ready: false, reason: 'Choose the reference instrument in step 2.' };
     }
@@ -403,6 +482,22 @@ export function jobRoutes(store, { maxUploadBytes }) {
   }
 
   return router;
+}
+
+/** File upload, typed recordings and recording windows are for recording tests (ovens) only. */
+function onlyRecording(job) {
+  if (profiles[job.profile].method !== 'recording') {
+    throw badRequest('This job takes reference and display readings typed in step 3, not a recording.');
+  }
+}
+
+/** A set point whose readings are finished: a recording window, or every display reading typed. */
+function setPointDone(sp) {
+  if (sp.window) return true;
+  if (sp.data?.kind === 'single') {
+    return compareDisplayAndReference([{ setPoint: sp.setpoint, display: sp.data.display, reference: sp.data.reference }], sp.tolerance).complete;
+  }
+  return sp.data?.kind === 'pairs' && compareWithDisplay(sp.data.rows, sp.tolerance).complete;
 }
 
 function summariseImport(loaded) {

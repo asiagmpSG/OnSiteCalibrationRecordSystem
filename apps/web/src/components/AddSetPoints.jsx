@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import ErrorBox from './ErrorBox.jsx';
+import { referenceLabel } from '../format.js';
 
 /**
  * Add one set point, or (when the job has none) all points of the profile's test
@@ -10,8 +11,9 @@ import ErrorBox from './ErrorBox.jsx';
  */
 export default function AddSetPoints({ jobId, references, profile, onAdded, showTests = true }) {
   const [setpoint, setSetpoint] = useState('');
-  const [tolerance, setTolerance] = useState('');
-  const [referenceId, setReferenceId] = useState(references[0]?.id ?? '');
+  const [tolerance, setTolerance] = useState(profile.defaultTolerance ?? '');
+  // No reference chosen until the engineer picks one (user decision, 16 Dec 2026).
+  const [referenceId, setReferenceId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -23,7 +25,7 @@ export default function AddSetPoints({ jobId, references, profile, onAdded, show
         await api.addSetPoint(jobId, { setpoint: p.setpoint, tolerance: p.tolerance, referenceId });
       }
       setSetpoint('');
-      setTolerance('');
+      setTolerance(profile.defaultTolerance ?? '');
       await onAdded();
     } catch (e) {
       setError(e.message);
@@ -36,20 +38,21 @@ export default function AddSetPoints({ jobId, references, profile, onAdded, show
     <div className="add-setpoints">
       <h3>Add set points</h3>
       <div className="inline wrap">
-        <label>Reference instrument
-          <select value={referenceId} onChange={(e) => setReferenceId(e.target.value)}>
-            {references.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.serialNo})</option>)}
+        <label className="ref-field">Reference instrument
+          <select className="ref-select" value={referenceId} onChange={(e) => setReferenceId(e.target.value)}>
+            <option value="">Select reference instrument…</option>
+            {references.map((r) => <option key={r.id} value={r.id}>{referenceLabel(r)}</option>)}
           </select>
         </label>
         <label>Set point (°C)<input value={setpoint} onChange={(e) => setSetpoint(e.target.value)} size={6} /></label>
         <label>Tolerance (± °C)<input value={tolerance} onChange={(e) => setTolerance(e.target.value)} size={6} /></label>
-        <button type="button" disabled={busy || !setpoint || !tolerance} onClick={() => add([{ setpoint, tolerance }])}>Add</button>
+        <button type="button" disabled={busy || !referenceId || !setpoint || !tolerance} onClick={() => add([{ setpoint, tolerance }])}>Add</button>
       </div>
-      {showTests && (
+      {showTests && Object.keys(profile.tests ?? {}).length > 0 && (
       <div className="inline wrap">
         <span className="muted">Or add all points:</span>
         {Object.entries(profile.tests).map(([key, test]) => (
-          <button key={key} type="button" disabled={busy} onClick={() => add(test.points)}>
+          <button key={key} type="button" disabled={busy || !referenceId} onClick={() => add(test.points)}>
             {test.label} ({test.points.map((p) => `${p.setpoint} ± ${p.tolerance}`).join(', ')} °C)
           </button>
         ))}

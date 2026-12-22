@@ -15,7 +15,7 @@ try {
 
 const store = createStore(pool);
 const added = await seedEquipmentIfEmpty(store);
-if (added) console.log(`Added ${added} MSD drying ovens to the equipment register.`);
+if (added) console.log(`Added ${added} MSD unit${added === 1 ? '' : 's'} to the equipment register.`);
 
 const app = createApp({ store, maxUploadBytes: config.maxUploadBytes });
 

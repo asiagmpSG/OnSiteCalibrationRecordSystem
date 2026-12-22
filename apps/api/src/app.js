@@ -6,7 +6,7 @@ import { employeeRoutes } from './modules/employees/routes.js';
 import { jobRoutes } from './modules/jobs/routes.js';
 import { reportRoutes } from './modules/reports/routes.js';
 import { equipmentRoutes } from './modules/equipment/routes.js';
-import { profiles } from './profiles/drying-oven.js';
+import { profiles } from './profiles/index.js';
 import { adapters } from './modules/import/adapters/index.js';
 import { errorHandler, notFound } from './lib/errors.js';
 import { sessionMiddleware, requireLogin, authRoutes } from './modules/auth/auth.js';

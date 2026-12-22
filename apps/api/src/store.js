@@ -170,6 +170,8 @@ export function createStore(pool) {
     model: row.model,
     serialNo: row.serial_no,
     location: row.location,
+    // [{ setpoint, tolerance }] for equipment whose own set points are used (water baths)
+    setPoints: row.set_points ?? [],
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   });
@@ -204,11 +206,12 @@ export function createStore(pool) {
     },
     async saveEquipment(item) {
       const cid = await customerId(item.customer);
-      await q(`INSERT INTO osc_equipment (id, customer_id, profile, name, tag, manufacturer, model, serial_no, location, created_at, updated_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10::timestamptz, NOW()), NOW())
+      await q(`INSERT INTO osc_equipment (id, customer_id, profile, name, tag, manufacturer, model, serial_no, location, set_points, created_at, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11::timestamptz, NOW()), NOW())
                ON CONFLICT (id) DO UPDATE SET customer_id = $2, profile = $3, name = $4, tag = $5, manufacturer = $6,
-                 model = $7, serial_no = $8, location = $9, updated_at = NOW()`,
-        [item.id, cid, item.profile, item.name, item.tag, item.manufacturer ?? '', item.model ?? '', item.serialNo ?? '', item.location ?? '', item.createdAt ?? null]);
+                 model = $7, serial_no = $8, location = $9, set_points = $10, updated_at = NOW()`,
+        [item.id, cid, item.profile, item.name, item.tag, item.manufacturer ?? '', item.model ?? '', item.serialNo ?? '', item.location ?? '',
+          JSON.stringify(item.setPoints ?? []), item.createdAt ?? null]);
       return this.getEquipment(item.id);
     },
 

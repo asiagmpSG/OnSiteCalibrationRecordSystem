@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { profiles } from '../../profiles/drying-oven.js';
+import { profiles } from '../../profiles/index.js';
 import { notFound } from '../../lib/errors.js';
 import { buildReportData } from './report-data.js';
 import { renderReportHtml } from './render-report.js';

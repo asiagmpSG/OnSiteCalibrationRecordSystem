@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import ErrorBox from './ErrorBox.jsx';
+import { referenceLabel } from '../format.js';
 import AddSetPoints from './AddSetPoints.jsx';
 import { PencilIcon, TrashIcon, CheckIcon, ClearIcon } from './icons.jsx';
 
@@ -10,8 +11,9 @@ import { PencilIcon, TrashIcon, CheckIcon, ClearIcon } from './icons.jsx';
  */
 export default function SetPointsStep({ job, references, profile, onSaveJob, onChanged }) {
   const [error, setError] = useState('');
-  const hours = job.recordingHours ?? profile.recording.durationSeconds / 3600;
-  const options = profile.recording.durationOptionsHours ?? [hours];
+  const recording = profile.method === 'recording';
+  const hours = job.recordingHours ?? (recording ? profile.recording.durationSeconds / 3600 : null);
+  const options = recording ? (profile.recording.durationOptionsHours ?? [hours]) : [];
 
   async function run(action) {
     setError('');
@@ -27,7 +29,7 @@ export default function SetPointsStep({ job, references, profile, onSaveJob, onC
     <div className="card">
       <div className="row-between">
         <h2>Set points</h2>
-        <div className="recording-choice">
+        {recording && <div className="recording-choice">
           <span className="muted">Recording per set point</span>
           <div className="segmented">
             {options.map((h) => (
@@ -36,10 +38,14 @@ export default function SetPointsStep({ job, references, profile, onSaveJob, onC
               </button>
             ))}
           </div>
-        </div>
+        </div>}
       </div>
       <p className="muted small">
-        Readings every {profile.recording.intervalSeconds / 60} minutes for {hours} hours per set point, after the oven has stabilised.
+        {recording
+          ? `Readings every ${profile.recording.intervalSeconds / 60} minutes for ${hours} hours per set point, after the oven has stabilised.`
+          : profile.method === 'single'
+            ? `One reading of the display and the thermocouple per set point, after at least ${profile.stabiliseMinutes ?? 30} minutes stabilisation. A new job starts with the set points stored on the unit.`
+            : 'Reference and display read every 5 minutes for 15 minutes per set point, after the bath has stabilised. A new job starts with the set points stored on the unit.'}
       </p>
 
       <ErrorBox message={error} />
@@ -49,7 +55,7 @@ export default function SetPointsStep({ job, references, profile, onSaveJob, onC
       )}
 
       {job.setPoints.length > 0 && (
-        <table className="list compact">
+        <table className="list compact setpoints-table">
           <thead><tr><th>Set point</th><th>Tolerance</th><th>Reference instrument</th><th className="act" /></tr></thead>
           <tbody>
             {job.setPoints.map((sp) => (
@@ -79,15 +85,15 @@ function SetPointRow({ job, setPoint, references, run }) {
         <td><b>{setPoint.setpoint} °C</b></td>
         <td>± {setPoint.tolerance} °C</td>
         <td>
-          {reference ? reference.name : (
+          {reference ? referenceLabel(reference) : (
             <select
-              className="needs-choice"
+              className="needs-choice ref-select"
               aria-label={`Reference instrument for ${setPoint.setpoint} °C`}
               value=""
               onChange={(e) => e.target.value && run(() => api.updateSetPoint(job.id, setPoint.id, { setpoint: setPoint.setpoint, tolerance: setPoint.tolerance, referenceId: e.target.value }))}
             >
               <option value="">Choose reference instrument…</option>
-              {references.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.serialNo})</option>)}
+              {references.map((r) => <option key={r.id} value={r.id}>{referenceLabel(r)}</option>)}
             </select>
           )}
           {setPoint.data && <span className="muted small"> · has data</span>}
@@ -111,8 +117,8 @@ function SetPointRow({ job, setPoint, references, run }) {
       <td><input value={setpoint} onChange={(e) => setSetpoint(e.target.value)} size={5} /> °C</td>
       <td>± <input value={tolerance} onChange={(e) => setTolerance(e.target.value)} size={4} /> °C</td>
       <td>
-        <select value={referenceId} onChange={(e) => setReferenceId(e.target.value)} disabled={Boolean(setPoint.data)} title={setPoint.data ? "The reference can't change once data is added" : ''}>
-          {references.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.serialNo})</option>)}
+        <select className="ref-select" value={referenceId} onChange={(e) => setReferenceId(e.target.value)} disabled={Boolean(setPoint.data)} title={setPoint.data ? "The reference can't change once data is added" : ''}>
+          {references.map((r) => <option key={r.id} value={r.id}>{referenceLabel(r)}</option>)}
         </select>
       </td>
       <td className="act">

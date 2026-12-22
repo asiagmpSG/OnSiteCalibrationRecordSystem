@@ -8,5 +8,7 @@ export const company = {
   addressLine: '6 Ubi Road 1 #06-13 Wintech Centre Singapore 408726',
   tel: '+65 6742 4912',
   email: 'customercare@asiagmp.com.sg',
+  // Printed only where an issued report format shows it (water bath report template).
+  fax: '+65 6841 9702',
   logoPath: '/api/assets/agmp-logo.png',
 };

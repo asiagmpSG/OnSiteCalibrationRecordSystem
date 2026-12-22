@@ -17,7 +17,8 @@ function readReferenceFields(body) {
     serialNo: v.text(body, 'serialNo', { required: true }),
     certificateNo: v.text(body, 'certificateNo', { required: true }),
     calibrationLab: v.text(body, 'calibrationLab'),
-    dueDate: v.date(body, 'dueDate', { required: true }),
+    // Some certificates state no due date (the interval is decided by the user): may be empty.
+    dueDate: v.date(body, 'dueDate'),
     importFormat: v.oneOf(body, 'importFormat', Object.keys(adapters), { required: true }),
     // testo files hold several channels: which column holds the temperature, e.g. "°C TC [498]".
     channel: v.text(body, 'channel'),

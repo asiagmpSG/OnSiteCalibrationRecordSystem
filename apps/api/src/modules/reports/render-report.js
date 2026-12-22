@@ -1,7 +1,7 @@
 import { Dec } from '@agmp/calc-engine';
 import { company } from './company.js';
 import { reportCss } from './report-styles.js';
-import { esc, formatDate, timeOf, hourMinute, signed } from './format.js';
+import { esc, formatDate, timeOf, hourMinute, signed, joinWithAnd } from './format.js';
 
 /** Data rows per sheet before a set point's table continues on the next sheet. */
 const ROWS_PER_SHEET = 30;
@@ -16,12 +16,14 @@ const RESULTS_PER_SHEET = 4;
  */
 export function renderReportHtml(data) {
   const { job } = data;
-  const bodies = [
-    coverSheet(data),
-    ...resultsSheets(data),
-    ...certificateSheets(data),
-    ...dataSheets(data),
-  ];
+  // Water baths: the water bath report (WBK72 template). Everything else: the oven report (DOK55).
+  // Furnaces: the furnace report (MFJ46 template).
+  const layout = data.profile?.report;
+  const bodies = layout === 'water-bath'
+    ? [coverSheet(data, WATER_BATH_COVER), ...waterBathSheets(data), ...certificateSheets(data)]
+    : layout === 'furnace'
+      ? [coverSheet(data, WATER_BATH_COVER), furnaceSheet(data), ...certificateSheets(data)]
+      : [coverSheet(data), ...resultsSheets(data), ...certificateSheets(data), ...dataSheets(data)];
   const total = bodies.length;
   const sheets = bodies.map((body, i) => sheet(body, i + 1, total)).join('\n');
   const title = `Calibration Report ${job.reportNo || ''} - ${job.equipment.name}${job.equipment.tag ? ` (${job.equipment.tag})` : ''}`;
@@ -144,10 +146,24 @@ function fieldRows(rows) {
     .join('')}</table>`;
 }
 
-function coverSheet({ job, setPoints, signers }) {
+/**
+ * Cover differences of the water bath report template (Cal_Report_WBK72.docx), also used by the
+ * furnace report (Cal_Report_MFJ46.docx: Subject "MFJ46", same fax line; Calibration Point
+ * "450°C, 800°C and 1025°C" from the set points, user decision 22 Dec 2026):
+ * Subject is the bath's ID only ("WBC67"), Calibration Point reads "30°C, 50°C and 70°C",
+ * and the enquiries line includes the fax number.
+ */
+const WATER_BATH_COVER = {
+  subject: (eq) => esc(eq.tag || eq.name),
+  points: (setPoints) => esc(joinWithAnd(setPoints.map((s) => `${s.setPoint.setpoint}°C`))),
+  enquiries: `For further enquiries, please contact the officer at Tel: ${esc(company.tel)}, Fax: ${esc(company.fax)} or Email: ${esc(company.email)}`,
+};
+
+function coverSheet({ job, setPoints, signers }, variant = null) {
   const eq = job.equipment;
-  const subject = `${esc(eq.name)}${eq.tag ? ` (${esc(eq.tag)})` : ''}`;
-  const points = setPoints.length ? `(${setPoints.map((s) => esc(signed(s.setPoint.setpoint))).join('/ ')}) °C` : '';
+  const subject = variant ? variant.subject(eq) : `${esc(eq.name)}${eq.tag ? ` (${esc(eq.tag)})` : ''}`;
+  const points = !setPoints.length ? '' : variant ? variant.points(setPoints) : `(${setPoints.map((s) => esc(signed(s.setPoint.setpoint))).join('/ ')}) °C`;
+  const enquiries = variant ? variant.enquiries : `For further enquiries, please contact the officer at Tel: ${esc(company.tel)} or Email: ${esc(company.email)}`;
 
   // The signatures and the enquiries line sit at the bottom of the cover page, always.
   return `<div class="cover">
@@ -178,7 +194,7 @@ ${fieldRows([
   <div class="who">${signatureSlot(signers, 'approvingOfficer')}<div class="name">${esc(signers?.approvingOfficer?.name ?? job.approvingOfficer)}</div><div>Approving Officer</div><div>${esc(company.shortName)}</div></div>
 </div>
 
-<p class="enquiries">For further enquiries, please contact the officer at Tel: ${esc(company.tel)} or Email: ${esc(company.email)}</p>
+<p class="enquiries">${enquiries}</p>
 </div>
 </div>`;
 }
@@ -277,4 +293,79 @@ ${summary}
     });
   }
   return sheets;
+}
+
+/** Water bath set point tables per sheet after the first (which also holds the method text). */
+const BATH_TABLES_PER_SHEET = 3;
+
+/**
+ * Water bath report pages (WBK72 template): Reference Equipment, Method and Results text, then one
+ * table per set point ("Set Point 1: 30°C", user confirmed 22 Dec 2026) with the readings at 0, 5, 10 and 15 minutes:
+ * Time (Minutes) | Serial Number | Measured Value Reference (°C) | Actual Measured Value(°C) |
+ * Deviation | Allowed Tolerance | Confirmation. "Pass" (or "Fail") on the first row, as in the
+ * template. Readings are printed exactly as typed. Then "Calibration Engineer".
+ */
+function waterBathSheets(data) {
+  const { job, references, setPoints, methodParagraphs, resultsParagraphs, signers } = data;
+  const header = `<p class="report-no"><b>Report No.:</b> ${esc(job.reportNo)}</p>`;
+  const signOff = `<div class="sign-off">${signatureSlot(signers, 'engineer')}<div class="name">${esc(signers?.engineer?.name ?? job.engineer)}</div><div>Calibration Engineer</div></div>`;
+  const tables = setPoints.map((sp, i) => bathTable(sp, i + 1));
+
+  const chunks = [tables.slice(0, 1)];
+  for (let i = 1; i < tables.length; i += BATH_TABLES_PER_SHEET) chunks.push(tables.slice(i, i + BATH_TABLES_PER_SHEET));
+
+  return chunks.map((chunk, i) => {
+    const first = i === 0;
+    const last = i === chunks.length - 1;
+    return `${header}
+${first ? `<h2>Reference Equipment</h2>${referenceTable(references)}
+<h2 class="plain">Method of Calibration</h2>${methodParagraphs.map(para).join('')}
+<h2 class="plain">Results of Calibration</h2>${resultsParagraphs.map(para).join('')}` : ''}
+${chunk.join('')}
+${last ? signOff : ''}`;
+  });
+}
+
+/**
+ * Furnace report page (MFJ46 / QCMF04 template): Reference Equipment, then "Calibration result"
+ * with one row per set point:
+ * Temperature °C (Set point) | Temperature °C LED Display (a) | Temperature °C Thermocouple (b) |
+ * Acceptance Criteria °C (both a and b) | Acceptance Criteria °C (a – b) | Result (a – b) | Pass / Fail
+ * e.g. 450 | 452 | 448.6 | 450±25.0 | ±25.0 | 3.4 | Pass. Readings printed exactly as typed;
+ * Result keeps its sign. Then the Comments box ("NA" when empty) and "Calibration Engineer".
+ * No Method or Results paragraphs (the template has none).
+ */
+function furnaceSheet(data) {
+  const { job, references, setPoints, signers, comments } = data;
+  const signOff = `<div class="sign-off">${signatureSlot(signers, 'engineer')}<div class="name">${esc(signers?.engineer?.name ?? job.engineer)}</div><div>Calibration Engineer</div></div>`;
+  const rows = setPoints.map(({ setPoint, result }) => {
+    const row = result.row ?? { display: setPoint.data?.display ?? '', reference: setPoint.data?.reference ?? '', difference: null, pass: null };
+    const tol = toleranceOneDecimal(setPoint.tolerance);
+    const verdict = result.ready ? (row.pass ? 'Pass' : 'Fail') : '';
+    return `<tr><td>${esc(setPoint.setpoint)}</td><td>${esc(row.display)}</td><td>${esc(row.reference)}</td>`
+      + `<td>${esc(setPoint.setpoint)}±${esc(tol)}</td><td>±${esc(tol)}</td><td>${esc(row.difference ?? '')}</td><td>${esc(verdict)}</td></tr>`;
+  }).join('');
+  return `<p class="report-no"><b>Report No.:</b> ${esc(job.reportNo)}</p>
+<h2>Reference Equipment</h2>${referenceTable(references)}
+<h2>Calibration result</h2>
+<table class="grid furnace"><thead><tr><th>Temperature °C<br>(Set point)</th><th>Temperature °C<br>LED Display<br>(a)</th><th>Temperature °C<br>Thermocouple<br>(b)</th><th>Acceptance Criteria °C<br>(both a and b)</th><th>Acceptance Criteria °C<br>(a – b)</th><th>Result<br>(a – b)</th><th>Pass / Fail</th></tr></thead>
+<tbody>${rows}</tbody></table>
+<div class="comments-box"><b>Comments:</b><div class="comments-text">${esc(comments).replace(/\n/g, '<br>')}</div></div>
+${signOff}`;
+}
+
+/** "25" → "25.0", as printed in the furnace template ("450±25.0"); more decimals are kept. */
+function toleranceOneDecimal(tolerance) {
+  const t = new Dec(tolerance).abs();
+  return t.toFixed(Math.max(1, t.decimalPlaces()));
+}
+
+function bathTable({ setPoint, reference, result }, number) {
+  const rows = result.rows ?? (setPoint.data?.rows ?? []);
+  const verdict = result.ready ? (result.allWithin ? 'Pass' : 'Fail') : '';
+  const body = rows.map((row, i) => `<tr><td>${esc(row.minute)}</td><td>${esc(reference?.serialNo)}</td><td>${esc(row.reference)}</td><td>${esc(row.display)}</td>`
+    + `<td>${esc(row.deviation ?? '')}</td><td>± ${esc(setPoint.tolerance)}°C</td><td>${i === 0 ? esc(verdict) : ''}</td></tr>`).join('');
+  return `<h3 class="bath-sp"><u>Set Point ${number}:</u> ${esc(setPoint.setpoint)}°C</h3>
+<table class="grid bath"><thead><tr><th>Time<br>(Minutes)</th><th>Serial Number</th><th>Measured Value Reference (°C)</th><th>Actual Measured Value(°C)</th><th>Deviation</th><th>Allowed Tolerance</th><th>Confirmation</th></tr></thead>
+<tbody>${body}</tbody></table>`;
 }

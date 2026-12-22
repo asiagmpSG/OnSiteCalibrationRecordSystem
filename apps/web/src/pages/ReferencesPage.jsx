@@ -68,7 +68,7 @@ export default function ReferencesPage() {
                 {ref.model && <><dt>Model</dt><dd>{ref.model}</dd></>}
                 <dt>Certificate No.</dt><dd>{ref.certificateNo}</dd>
                 {ref.calibrationLab && <><dt>Calibrated by</dt><dd>{ref.calibrationLab}</dd></>}
-                <dt>Due date</dt><dd>{formatDate(ref.dueDate)}</dd>
+                <dt>Due date</dt><dd>{ref.dueDate ? formatDate(ref.dueDate) : <span className="muted">Not stated on certificate</span>}</dd>
                 {ref.methodLabel && <><dt>In method text</dt><dd>{ref.methodLabel}</dd></>}
                 <dt>Data from</dt><dd>{formats.find((f) => f.code === ref.importFormat)?.label ?? ref.importFormat}</dd>
                 {ref.importFormat === 'testo440-csv' && <><dt>Channel</dt><dd>{ref.channel || 'first °C channel'} · dates {ref.dateFormat === 'DD-MM-YY' ? 'day first' : 'month first'}</dd></>}
@@ -113,7 +113,7 @@ function ReferenceForm({ initial, formats, onSave, onCancel }) {
         <label>Serial number *<input value={form.serialNo} onChange={set('serialNo')} required /></label>
         <label>Certificate No. *<input value={form.certificateNo} onChange={set('certificateNo')} required /></label>
         <label>Calibrated by (laboratory)<input value={form.calibrationLab} onChange={set('calibrationLab')} /></label>
-        <label>Recalibration / due date *<input type="date" value={form.dueDate} onChange={set('dueDate')} required /></label>
+        <label>Recalibration / due date<input type="date" value={form.dueDate ?? ''} onChange={set('dueDate')} /></label>
         <label>Named in the method text as<input value={form.methodLabel} onChange={set('methodLabel')} placeholder="e.g. Reference RTD, thermocouple sensor" /></label>
         <label>Readings come from
           <select value={form.importFormat} onChange={set('importFormat')} required>

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { newId, isValidId } from '../../store.js';
-import { profiles } from '../../profiles/drying-oven.js';
-import { notFound } from '../../lib/errors.js';
+import { profiles } from '../../profiles/index.js';
+import { notFound, badRequest } from '../../lib/errors.js';
 import * as v from '../../lib/validate.js';
 
 /**
@@ -24,7 +24,21 @@ function readEquipmentFields(body) {
     model: v.text(body, 'model'),
     serialNo: v.text(body, 'serialNo'),
     location: v.text(body, 'location'),
+    // The unit's own set points (water baths). Left out of the request = keep what is stored.
+    ...(Array.isArray(body?.setPoints) ? { setPoints: readSetPoints(body.setPoints) } : {}),
   };
+}
+
+/** [{ setpoint, tolerance }] with numbers checked; e.g. 30, 50, 70 °C ± 1. */
+function readSetPoints(list) {
+  if (list.length > 10) throw badRequest('At most 10 set points per unit.');
+  return list.map((p, i) => {
+    try {
+      return { setpoint: v.number(p, 'setpoint', { required: true }), tolerance: v.number(p, 'tolerance', { required: true }) };
+    } catch (err) {
+      throw badRequest(`Set point ${i + 1}: ${err.message}`);
+    }
+  });
 }
 
 export function equipmentRoutes(store) {
@@ -43,7 +57,7 @@ export function equipmentRoutes(store) {
 
   router.post('/', async (req, res) => {
     const now = new Date().toISOString();
-    const item = { id: newId('eq'), ...readEquipmentFields(req.body), createdAt: now, updatedAt: now };
+    const item = { id: newId('eq'), setPoints: [], ...readEquipmentFields(req.body), createdAt: now, updatedAt: now };
     res.status(201).json(await store.saveEquipment(item));
   });
 

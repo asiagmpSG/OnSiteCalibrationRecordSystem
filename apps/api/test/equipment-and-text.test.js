@@ -42,17 +42,24 @@ afterAll(async () => {
 });
 
 describe('equipment register', () => {
-  it('starts with the 8 MSD drying ovens', async () => {
+  it('starts with the MSD drying ovens, ovens and water baths', async () => {
     const { body } = await call('GET', '/equipment');
-    expect(body.map((e) => e.tag).sort()).toEqual(['DOK55', 'DOK56', 'DOL60', 'DQCDO02', 'QCDO04', 'QCDO05', 'QCDO07', 'TQCDO03']);
+    const tags = (name) => body.filter((e) => e.name === name).map((e) => e.tag).sort();
+    expect(tags('Drying Oven')).toEqual(['DOK55', 'DOK56', 'DOL60', 'DQCDO02', 'QCDO04', 'QCDO05', 'QCDO07', 'TQCDO03']);
+    expect(tags('Oven')).toEqual(['BQUOVN08', 'BQUOVN09', 'DQCDO01', 'OVNJ68']);
+    expect(tags('Water Bath')).toEqual(['CRE26', 'WBA49', 'WBB65', 'WBC67', 'WBK72', 'WBK73', 'WBK74', 'WBK75', 'WBK76']);
+    const points = (tag) => body.find((e) => e.tag === tag).setPoints.map((p) => `${p.setpoint}±${p.tolerance}`).join(' ');
+    expect(points('WBK72')).toBe('40±1 70±1 95±1');
+    expect(points('WBC67')).toBe('30±1 50±1 70±1');
+    expect(points('CRE26')).toBe('25±1');
     const dok55 = body.find((e) => e.tag === 'DOK55');
     expect(dok55).toMatchObject({ profile: 'msd-drying-oven', name: 'Drying Oven', manufacturer: 'Thermo Scientific', serialNo: '42809961' });
-    expect(dok55.customer).toEqual({ name: 'MSD International GmBH (Singapore Branch)', addressLines: ['50 Tuas West Drive', 'Singapore 638408'] });
+    expect(dok55.customer).toMatchObject({ name: 'MSD International GmBH (Singapore Branch)', addressLines: ['50 Tuas West Drive', 'Singapore 638408'] });
   });
 
-  it('does not add the ovens twice', async () => {
+  it('does not add the units twice', async () => {
     expect(await seedEquipmentIfEmpty(createStore(dataDir))).toBe(0);
-    expect((await call('GET', '/equipment')).body).toHaveLength(8);
+    expect((await call('GET', '/equipment')).body).toHaveLength(25);
   });
 
   it('adds and edits equipment', async () => {
@@ -107,7 +114,7 @@ describe('generated results statement', () => {
     const text = (await call('GET', `/jobs/${job.id}/report-text`)).body;
     expect(text.resultsAreGenerated).toBe(true);
     expect(text.resultsParagraphs).toEqual(['The maximum, minimum and average reference readings for each set point are shown below.']);
-    expect(text.warnings.some((w) => w.includes('1 reading outside ± 6 °C') && w.includes('6.1') && w.includes('MSD WI-4930 requires all recorded temperatures'))).toBe(true);
+    expect(text.warnings.some((w) => w.includes('1 reading outside ± 6 °C') && w.includes('6.1') && w.includes('The procedure requires all recorded temperatures'))).toBe(true);
   });
 
   it('always uses the generated text, even if a job has old hand-written text', async () => {

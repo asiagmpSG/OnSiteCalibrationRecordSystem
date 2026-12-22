@@ -7,3 +7,5 @@ export { summarise, sourceResolution } from './statistics.js';
 export { deviationsFromSetpoint, largestDeviation, countOutsideTolerance } from './deviation.js';
 export { checkReadings } from './quality.js';
 export { calculatePoint } from './calculate-point.js';
+export { compareWithDisplay } from './display-comparison.js';
+export { compareDisplayAndReference } from './furnace-comparison.js';

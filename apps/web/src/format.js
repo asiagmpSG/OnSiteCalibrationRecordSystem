@@ -21,3 +21,6 @@ export function formatDuration(seconds) {
   const s = Math.round(seconds ?? 0);
   return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
+
+/** A reference instrument as shown in lists: its name, with the serial number when there is one. */
+export const referenceLabel = (r) => (r.serialNo ? `${r.name} (${r.serialNo})` : r.name);

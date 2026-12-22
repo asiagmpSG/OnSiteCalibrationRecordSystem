@@ -51,8 +51,10 @@ export default function UnitPage({ id }) {
             <dt>Model</dt><dd>{unit.model || <span className="muted">Not entered</span>}</dd>
             <dt>Serial number</dt><dd>{unit.serialNo || <span className="muted">Not entered</span>}</dd>
             <dt>Location</dt><dd>{unit.location || <span className="muted">Not entered</span>}</dd>
-            {profile && <><dt>Procedure</dt><dd>{profile.procedure} · {profile.testName}</dd></>}
-            {test && <><dt>Set points</dt><dd>{test.points.map((p) => `${p.setpoint} ± ${p.tolerance}`).join(', ')} °C</dd></>}
+            {profile && <><dt>Test</dt><dd>{profile.testName}</dd></>}
+            {profile?.pointsFrom === 'equipment'
+              ? <><dt>Set points</dt><dd>{unit.setPoints?.length ? `${unit.setPoints.map((p) => p.setpoint).join(', ')} °C · ± ${unit.setPoints[0].tolerance} °C` : 'Not entered (Edit)'}</dd></>
+              : test && <><dt>Set points</dt><dd>{test.points.map((p) => `${p.setpoint} ± ${p.tolerance}`).join(', ')} °C</dd></>}
           </dl>
         </section>
         <section className="card">
