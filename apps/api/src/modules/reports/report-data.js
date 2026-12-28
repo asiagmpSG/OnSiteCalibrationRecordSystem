@@ -98,7 +98,10 @@ export async function buildReportData(store, job, profile, user = null) {
   const waterBath = profile.report === 'water-bath';
   // The furnace report has no Method or Results paragraphs (MFJ46 template).
   const furnace = profile.report === 'furnace';
+  // Vacuum ovens: the oven report with the VOL98 wording.
+  const vacuum = profile.reportVariant === 'vacuum';
   const generatedResults = furnace ? { paragraphs: [], warnings: [] }
+    : vacuum ? vacuumResultsText(job, setPoints, profile)
     : waterBath ? waterBathResultsText(setPoints) : defaultResultsText(job, setPoints, profile);
   warnings.push(...generatedResults.warnings);
 
@@ -110,7 +113,8 @@ export async function buildReportData(store, job, profile, user = null) {
     setPoints,
     // The engineer's own text, if entered, replaces the generated text.
     // Always the generated text in the issued wording (user decision: no hand-edited report text).
-    methodParagraphs: furnace ? [] : waterBath ? waterBathMethodText(job, profile) : defaultMethodText(job, profile, references),
+    methodParagraphs: furnace ? [] : waterBath ? waterBathMethodText(job, profile)
+      : vacuum ? vacuumMethodText(job, profile) : defaultMethodText(job, profile, references),
     // Furnace report Comments box: the engineer's text, or "NA" when there is nothing (user decision 22 Dec 2026).
     comments: job.comments?.trim() ? job.comments.trim() : 'NA',
     resultsParagraphs: generatedResults.paragraphs,
@@ -187,6 +191,70 @@ export function defaultResultsText(job, setPoints, profile = {}) {
     ? `The results of the comparison between Reference Equipment and oven sensor values are within ${tolerances} °C (acceptance temperature deviation).`
     : `The results of the comparison between Reference Equipment and oven sensor values are within ${tolerances} °C respectively (acceptance temperature deviation).`;
   return { paragraphs: [`${sentence} The correction of reference equipment has been applied.`], warnings };
+}
+
+/**
+ * Set points grouped by tolerance, in order: [{ tolerance: '5', points: ['35'] }, { tolerance: '2', points: ['50', '110'] }].
+ * Used by the vacuum oven wording ("± 5 °C (for 35 °C) and ± 2 °C (for 50 and 110 °C)").
+ */
+function byTolerance(setPoints) {
+  const groups = [];
+  for (const sp of setPoints) {
+    const t = String(sp.tolerance);
+    const group = groups.find((g) => g.tolerance === t);
+    if (group) group.points.push(String(sp.setpoint));
+    else groups.push({ tolerance: t, points: [String(sp.setpoint)] });
+  }
+  return groups;
+}
+
+/**
+ * Vacuum oven method text in the exact wording of the VOL98 report (1230631), user decision 28 Dec 2026.
+ * Only the set points, tolerances and recording length come from the job ("°C" as everywhere in the app):
+ *   "This is an on-site calibration between RTD sensor and Vacuum Oven."
+ *   "The acceptance criteria of the calibration is the deviation between reference equipment reading and
+ *    that of the Vacuum Oven should be within ± 5 °C (for 35 °C) and ± 2 °C (for 50 and 110 °C)."
+ *   "The calibration by comparison method was carried at 3 different temperature set points, namely
+ *    +35°C, +50°C and +110°C for 4 hours. These 3 calibration temperature set points were defined by MSD."
+ * With one tolerance for all points (e.g. 502VO1: 50 and 110 °C ± 2) the criteria read "within ± 2 °C."
+ */
+export function vacuumMethodText(job, profile) {
+  const equipment = job.equipment.name;
+  const sps = job.setPoints;
+  const text = [`This is an on-site calibration between ${profile.methodBetween} and ${equipment}.`];
+  if (sps.length === 0) return text;
+  const hours = recordingSeconds(job, profile) / 3600;
+  const duration = `${hours} hour${hours === 1 ? '' : 's'}`;
+  const groups = byTolerance(sps);
+  const criteria = groups.length === 1
+    ? `± ${groups[0].tolerance} °C`
+    : joinWithAnd(groups.map((g) => `± ${g.tolerance} °C (for ${joinWithAnd(g.points)} °C)`));
+  text.push(`The acceptance criteria of the calibration is the deviation between reference equipment reading and that of the ${equipment} should be within ${criteria}.`);
+  const points = joinWithAnd(sps.map((s) => `${signed(s.setpoint)}°C`));
+  const definedBy = profile.pointsDefinedBy;
+  if (sps.length === 1) {
+    text.push(`The calibration by comparison method was carried at the temperature set point of ${points} for ${duration}.${definedBy ? ` This calibration temperature set point was defined by ${definedBy}.` : ''}`);
+  } else {
+    text.push(`The calibration by comparison method was carried at ${sps.length} different temperature set points, namely ${points} for ${duration}.${definedBy ? ` These ${sps.length} calibration temperature set points were defined by ${definedBy}.` : ''}`);
+  }
+  return text;
+}
+
+/**
+ * Vacuum oven results text in the exact wording of VOL98 (no correction sentence, no full stop):
+ *   "The results of the comparison between Reference Equipment and oven sensor values are within
+ *    ± 5 °C (set point 35 °C) and ± 2 °C (set points 50 and 110 °C) (acceptance temperature deviation)"
+ * Printed only when every reading in every window is within tolerance (same rule as the drying oven).
+ */
+export function vacuumResultsText(job, setPoints, profile) {
+  const base = defaultResultsText(job, setPoints, profile);
+  const passed = setPoints.length > 0 && setPoints.every((s) => s.result.ready && s.result.readingsOutsideTolerance === 0);
+  if (!passed) return base;
+  const groups = byTolerance(setPoints.map((s) => s.setPoint));
+  const within = groups.length === 1
+    ? `± ${groups[0].tolerance} °C`
+    : joinWithAnd(groups.map((g) => `± ${g.tolerance} °C (set point${g.points.length === 1 ? '' : 's'} ${joinWithAnd(g.points)} °C)`));
+  return { paragraphs: [`The results of the comparison between Reference Equipment and oven sensor values are within ${within} (acceptance temperature deviation)`], warnings: base.warnings };
 }
 
 /** "± 1" for one tolerance shared by all set points; "± 1, ± 2" otherwise. */

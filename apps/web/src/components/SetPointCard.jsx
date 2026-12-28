@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { toSeconds } from '@agmp/calc-engine';
 import { api } from '../api.js';
 import { formatDateTime, formatDuration } from '../format.js';
 import ErrorBox from './ErrorBox.jsx';
@@ -10,9 +11,10 @@ import { GridIcon, CheckIcon, WarningIcon } from './icons.jsx';
 
 /**
  * Step 3, one set point: its data (file or typed), the recording window and the results.
- * The window is set by the app when the data is added and can't be changed here
- * (user decision); replacing the data works it out again.
- * All numbers come from the server; nothing is calculated here.
+ * The app picks the most stable window when the data is added. The engineer may choose another
+ * start ("Change window", user decision 28 Dec 2026); the end follows from the recording length,
+ * worked out by the server. "Use most stable" goes back to the app's choice.
+ * All results come from the server.
  */
 export default function SetPointCard({ jobId, setPoint, references, hours, intervalSeconds, onChanged }) {
   const reference = references.find((r) => r.id === setPoint.referenceId);
@@ -20,6 +22,8 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
   const [results, setResults] = useState(null);
   const [error, setError] = useState('');
   const [showReadings, setShowReadings] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [newStart, setNewStart] = useState('');
 
   const loadData = useCallback(async () => {
     setError('');
@@ -48,6 +52,34 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
 
   const data = setPoint.data;
   const auto = readings?.autoStart;
+
+  // Starts that leave a full recording length after them, and the end each one gives (preview only:
+  // the reading closest to start + length, as the server does; the server saves the real window).
+  const duration = hours * 3600;
+  const half = intervalSeconds / 2;
+  const starts = useMemo(() => {
+    const list = readings?.readings?.filter((r) => r.value !== null) ?? [];
+    if (list.length === 0) return [];
+    const secs = list.map((r) => toSeconds(r.timestamp));
+    const last = secs[secs.length - 1];
+    return list.map((r, i) => {
+      if (secs[i] + duration > last + half) return null;
+      let best = i;
+      for (let j = i; j < list.length; j += 1) {
+        if (Math.abs(secs[j] - secs[i] - duration) < Math.abs(secs[best] - secs[i] - duration)) best = j;
+      }
+      return { start: r.timestamp, end: list[best].timestamp, count: best - i + 1 };
+    }).filter(Boolean);
+  }, [readings, duration, half]);
+  const preview = starts.find((s) => s.start === newStart);
+
+  function openChange() {
+    setNewStart(setPoint.window?.start ?? starts[0]?.start ?? '');
+    setChanging(true);
+  }
+  async function saveWindow(start) {
+    if (await run(() => api.setWindow(jobId, setPoint.id, start))) setChanging(false);
+  }
 
   return (
     <>
@@ -79,9 +111,29 @@ export default function SetPointCard({ jobId, setPoint, references, hours, inter
           <section className="card">
             <div className="card-head">
               <h2>Recording window</h2>
-              {setPoint.window && SOURCE[setPoint.windowSource] && <span className={`tag ${setPoint.windowSource}`}>{SOURCE[setPoint.windowSource]}</span>}
+              {!changing && setPoint.window && SOURCE[setPoint.windowSource] && <span className={`tag ${setPoint.windowSource}`}>{SOURCE[setPoint.windowSource]}</span>}
+              <span className="spacer" />
+              {!changing && starts.length > 0 && <button type="button" className="small" onClick={openChange}>Change window</button>}
             </div>
-            {setPoint.window ? (
+            {changing ? (
+              <div className="window-change">
+                <div className="inline wrap">
+                  <label>Start at
+                    <select value={newStart} onChange={(e) => setNewStart(e.target.value)}>
+                      {starts.map((s) => <option key={s.start} value={s.start}>{formatDateTime(s.start)}</option>)}
+                    </select>
+                  </label>
+                  {preview && <span className="muted small window-ends">Ends {formatDateTime(preview.end)} · {preview.count} readings</span>}
+                </div>
+                {preview && <WindowGraph readings={readings.readings} window={preview} setpoint={setPoint.setpoint} tolerance={setPoint.tolerance} />}
+                <div className="actions">
+                  <button type="button" onClick={() => setChanging(false)}>Cancel</button>
+                  {auto?.stable && <button type="button" onClick={() => saveWindow(auto.stable)}>Use most stable</button>}
+                  <span className="spacer" />
+                  <button type="button" className="primary" disabled={!preview} onClick={() => saveWindow(newStart)}>Save window</button>
+                </div>
+              </div>
+            ) : setPoint.window ? (
               <>
                 <div className="window-times">
                   <span className="badge start">START</span> <b>{formatDateTime(setPoint.window.start)}</b>
@@ -137,7 +189,7 @@ const SOURCE = {
   stable: 'Most stable stretch of the recording',
   moved: 'Starts a little after the first stable reading (earlier version)',
   marker: 'Starts at the (start) note in the file',
-  engineer: 'Start chosen by hand (earlier version)',
+  engineer: 'Chosen by engineer',
 };
 
 function Figure({ label, value, note }) {

@@ -57,6 +57,13 @@ export const api = {
   createJob: (data) => request('POST', '/jobs', data),
   updateJob: (id, data) => request('PUT', `/jobs/${id}`, data),
   reportUrl: (id) => `/api/jobs/${id}/report`,
+  // Service report (one per job)
+  getServiceReport: (jobId) => request('GET', `/jobs/${jobId}/service-report`),
+  saveServiceReport: (jobId, body) => request('PUT', `/jobs/${jobId}/service-report`, body),
+  addServicePhoto: (jobId, file) => request('POST', `/jobs/${jobId}/service-report/images`, fileForm('file', file)),
+  servicePhotoUrl: (jobId, imgId) => `/api/jobs/${jobId}/service-report/images/${imgId}`,
+  signServiceReport: (jobId, password) => request('POST', `/jobs/${jobId}/service-report/signature`, { password }),
+  unsignServiceReport: (jobId) => request('DELETE', `/jobs/${jobId}/service-report/signature`),
   reportText: (id) => request('GET', `/jobs/${id}/report-text`),
 
   addSetPoint: (jobId, data) => request('POST', `/jobs/${jobId}/set-points`, data),

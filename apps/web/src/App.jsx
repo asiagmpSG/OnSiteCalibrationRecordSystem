@@ -7,6 +7,7 @@ import CustomersPage from './pages/CustomersPage.jsx';
 import UnitPage from './pages/UnitPage.jsx';
 import EmployeesPage from './pages/EmployeesPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import ServiceReportPage from './pages/ServiceReportPage.jsx';
 import { api } from './api.js';
 import { HomeIcon, BuildingIcon, JobsIcon, ThermometerIcon, PeopleIcon, MenuIcon, ClearIcon, LogoutIcon } from './components/icons.jsx';
 import BrandLogo from './components/BrandLogo.jsx';
@@ -21,6 +22,7 @@ import BrandLogo from './components/BrandLogo.jsx';
  *   #/jobs                      jobs list
  *   #/jobs/new                  new job ("?equipment=<id>" chooses the unit)
  *   #/jobs/<id>/<n>             one job, at step n (1 Details, 2 Set points, 3 Readings, 4 Report)
+ *   #/jobs/<id>/service-report  the job's service report, edited on the page
  *   #/references                reference instruments
  *   #/employees                 employees (engineers, approving officers) and their signatures
  * No routing library needed for a few pages.
@@ -58,11 +60,13 @@ function Shell({ user, onLogout }) {
   const jobMatch = path.match(/^\/jobs\/([\w-]+)(?:\/(\d))?$/);
   const customerMatch = path.match(/^\/customers\/([^/]+)(?:\/([^/]+))?$/);
   const unitMatch = path.match(/^\/equipment\/([\w-]+)$/);
+  const serviceMatch = path.match(/^\/jobs\/([\w-]+)\/service-report$/);
 
   let page;
   if (path === '/references') page = <ReferencesPage />;
   else if (path === '/employees') page = <EmployeesPage />;
   else if (path === '/jobs') page = <JobsPage />;
+  else if (serviceMatch) page = <ServiceReportPage key={serviceMatch[1]} jobId={serviceMatch[1]} />;
   else if (path === '/customers' || path === '/equipment') page = <CustomersPage key="all" />;
   else if (path === '/customers/new') page = <CustomersPage key="new" adding />;
   else if (customerMatch) {
@@ -75,7 +79,7 @@ function Shell({ user, onLogout }) {
   } else page = <HomePage />;
 
   const customersActive = path.startsWith('/customers') || path.startsWith('/equipment');
-  const jobsActive = path === '/jobs' || Boolean(jobMatch);
+  const jobsActive = path === '/jobs' || Boolean(jobMatch) || Boolean(serviceMatch);
 
   // Phones: the menu is a drawer from the right (design board S). It closes on navigation,
   // on Escape, and when the dimmed page behind it is tapped.

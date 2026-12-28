@@ -107,9 +107,11 @@ export function jobRoutes(store, { maxUploadBytes }) {
       fields.recordingHours = null; // no long recording (e.g. water baths)
       return;
     }
-    const options = profiles[profileCode].recording.durationOptionsHours ?? [];
-    if (fields.recordingHours !== null && !options.includes(fields.recordingHours)) {
-      throw badRequest(`"recordingHours" must be one of: ${options.join(', ')}.`);
+    // 3 h / 4 h buttons, or any other length typed by the engineer (user decision 28 Dec 2026):
+    // more than 0 and at most 48 hours, in steps of up to 2 decimals.
+    const h = fields.recordingHours;
+    if (h !== null && !(Number.isFinite(h) && h > 0 && h <= 48 && Math.round(h * 100) === h * 100)) {
+      throw badRequest('"recordingHours" must be a number of hours above 0 and up to 48.');
     }
   }
 

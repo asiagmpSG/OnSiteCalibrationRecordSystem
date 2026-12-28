@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ReadingsGrid from './ReadingsGrid.jsx';
 import { UploadIcon, GridIcon, FileIcon } from './icons.jsx';
 import { formatDate } from '../format.js';
@@ -88,10 +88,43 @@ export default function DataInput({ reference, data, readingCount, intervalSecon
   );
 }
 
+/**
+ * Choose the instrument file with the button, or drag it onto the box (user request, 28 Dec 2026).
+ * A dropped file of the wrong type is refused with a message; nothing is uploaded until "Upload".
+ */
 function FileUpload({ format, onUpload }) {
   const [file, setFile] = useState(null);
   const [recordingDate, setRecordingDate] = useState('');
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [dropError, setDropError] = useState('');
+
+  // A file dropped next to the box would make the browser open it and leave the page: stop that.
+  useEffect(() => {
+    const stop = (e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); };
+    window.addEventListener('dragover', stop);
+    window.addEventListener('drop', stop);
+    return () => { window.removeEventListener('dragover', stop); window.removeEventListener('drop', stop); };
+  }, []);
+
+  const allowed = String(format.accept ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  function pick(chosen) {
+    setDropError('');
+    if (!chosen) return;
+    const name = chosen.name.toLowerCase();
+    if (allowed.length && !allowed.some((ext) => name.endsWith(ext))) {
+      setDropError(`"${chosen.name}" is not a ${allowed.join(' or ')} file.`);
+      return;
+    }
+    setFile(chosen);
+  }
+  function onDrop(e) {
+    e.preventDefault();
+    setDragging(false);
+    const files = e.dataTransfer?.files;
+    pick(files?.[0]);
+    if (files?.length > 1 && files[0]) setDropError('Drop one file at a time; the first one was taken.');
+  }
 
   async function upload() {
     setBusy(true);
@@ -101,11 +134,22 @@ function FileUpload({ format, onUpload }) {
 
   return (
     <div className="upload-panel">
-      <label className="file-pick">
-        <input type="file" accept={format.accept} onChange={(e) => setFile(e.target.files[0] ?? null)} />
-        <span className="file-pick-button"><UploadIcon /> Choose file</span>
-        <span className={file ? '' : 'muted'}>{file ? file.name : `No file chosen (${format.accept})`}</span>
+      <label
+        className={`file-drop${dragging ? ' dragging' : ''}${file ? ' has-file' : ''}`}
+        onDragEnter={(e) => { e.preventDefault(); setDragging(true); }}
+        onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }}
+        onDrop={onDrop}
+      >
+        <input type="file" accept={format.accept} onChange={(e) => pick(e.target.files[0] ?? null)} />
+        <span className="file-drop-icon"><UploadIcon /></span>
+        {file ? (
+          <span><b>{file.name}</b><span className="muted small"> · ready to upload (click to choose another)</span></span>
+        ) : (
+          <span>{dragging ? <b>Drop the file here</b> : <><b>Drag the file here</b> or <span className="file-drop-link">choose file</span></>}<span className="muted small"> ({format.accept})</span></span>
+        )}
       </label>
+      {dropError && <p className="error-box small">{dropError}</p>}
       {!format.hasDates && (
         <label className="inline-label">
           Date of first reading

@@ -232,10 +232,14 @@ describe('recording duration: 3 or 4 hours', () => {
     expect(three.body.setPoints[0].windowSource).toBe('stable');
   });
 
-  it('only accepts the profile options', async () => {
-    const res = await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' }, recordingHours: 5 });
-    expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/3, 4/);
+  it('accepts any length from above 0 up to 48 hours (user decision 28 Dec 2026)', async () => {
+    const five = await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' }, recordingHours: 5 });
+    expect(five.status).toBe(201);
+    expect(five.body.recordingHours).toBe(5);
+    for (const bad of [0, -1, 49, 'abc']) {
+      const res = await call('POST', '/jobs', { customer: { name: 'MSD' }, equipment: { name: 'Drying Oven' }, recordingHours: bad });
+      expect(res.status).toBe(400);
+    }
   });
 });
 

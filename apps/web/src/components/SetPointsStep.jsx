@@ -7,13 +7,21 @@ import { PencilIcon, TrashIcon, CheckIcon, ClearIcon } from './icons.jsx';
 
 /**
  * Step 2: the set points of the job, their reference instruments,
- * and how long each set point is recorded (3 or 4 hours).
+ * and how long each set point is recorded: 3 h, 4 h, or any other length typed under "Other"
+ * (user decision 28 Dec 2026; the box only shows when "Other" is chosen).
  */
 export default function SetPointsStep({ job, references, profile, onSaveJob, onChanged }) {
   const [error, setError] = useState('');
   const recording = profile.method === 'recording';
   const hours = job.recordingHours ?? (recording ? profile.recording.durationSeconds / 3600 : null);
   const options = recording ? (profile.recording.durationOptionsHours ?? [hours]) : [];
+  const [other, setOther] = useState(recording && !options.includes(hours));
+  const [otherHours, setOtherHours] = useState(recording && !options.includes(hours) ? String(hours) : '');
+  const saveOther = () => {
+    const h = Number(otherHours);
+    if (otherHours.trim() === '' || h === hours) return;
+    run(() => onSaveJob({ recordingHours: h }));
+  };
 
   async function run(action) {
     setError('');
@@ -33,11 +41,25 @@ export default function SetPointsStep({ job, references, profile, onSaveJob, onC
           <span className="muted">Recording per set point</span>
           <div className="segmented">
             {options.map((h) => (
-              <button key={h} type="button" className={h === hours ? 'on' : ''} onClick={() => run(() => onSaveJob({ recordingHours: h }))}>
+              <button key={h} type="button" className={!other && h === hours ? 'on' : ''} onClick={() => { setOther(false); setOtherHours(''); run(() => onSaveJob({ recordingHours: h })); }}>
                 {h} h
               </button>
             ))}
+            <button type="button" className={other ? 'on' : ''} onClick={() => setOther(true)}>Other</button>
           </div>
+          {other && (
+            <label className="other-hours">
+              <input
+                inputMode="decimal"
+                aria-label="Recording length in hours"
+                autoFocus={!otherHours}
+                value={otherHours}
+                onChange={(e) => setOtherHours(e.target.value)}
+                onBlur={saveOther}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); saveOther(); } }}
+              /> h
+            </label>
+          )}
         </div>}
       </div>
       <p className="muted small">

@@ -89,6 +89,15 @@ table.data th:nth-child(1), table.data td:nth-child(1) { width: 13%; }
 table.data th:nth-child(2), table.data td:nth-child(2) { width: 50%; }
 /* Summary table: separate, as wide as the Time + Reference columns (13% + 50% of the page width). */
 table.data.summary { width: 63%; margin-top: 8mm; }
+/* Vacuum oven readings pages (VOL98): no grid lines, boxed summary */
+.vac-title { text-align: center; margin: 0 0 2mm; font-size: 11pt; }
+table.vac-data { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11pt; }
+table.vac-data th, table.vac-data td { border: 0; padding: 0.3mm 2mm; text-align: center; font-weight: normal; }
+table.vac-data th:nth-child(1), table.vac-data td:nth-child(1) { width: 25%; }
+table.vac-data th:nth-child(2), table.vac-data td:nth-child(2) { width: 25%; }
+table.vac-summary { width: 50%; border-collapse: collapse; margin-top: 8mm; font-size: 11pt; }
+table.vac-summary td { border: 0.6pt solid #000; padding: 0.4mm 2mm; }
+table.vac-summary td:nth-child(2) { text-align: center; }
 table.data.summary td:nth-child(1) { width: 20.6%; }
 table.data.summary td:nth-child(2) { width: 79.4%; }
 .hl { background: #ffff00; }

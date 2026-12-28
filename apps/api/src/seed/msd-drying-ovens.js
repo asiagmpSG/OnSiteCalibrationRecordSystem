@@ -9,7 +9,9 @@ import { newId } from '../store.js';
  *   Oven BQUOVN08 / BQUOVN09 / DQCDO01 / OVNJ68 (same method and points as the drying ovens, user confirmed 16 Dec 2026);
  *   Water Bath WBK72–WBK76 / WBA49 at 40, 70 and 95 °C ± 1; WBB65 / WBC67 at 30, 50 and 70 °C ± 1;
  *   CRE26 at 25 °C ± 1 only (user confirmed 16 Dec 2026);
- *   Furnace MFJ46 / MFL09 / QCMF04 / BQUFUR02 at 450, 800 and 1025 °C ± 25.
+ *   Furnace MFJ46 / MFL09 / QCMF04 / BQUFUR02 at 450, 800 and 1025 °C ± 25;
+ *   Vacuum Oven QCVO06 / VOL34 / VOL35 / VOL98 at 35 °C ± 5, 50 and 110 °C ± 2; 502VO1 / 502VO8 at 50 and 110 °C ± 2.
+ * - VOL34 / VOL98 manufacturer and serial number from their reports (1232196, 1230631).
  * - Customer name and address as printed on the MSD reports.
  * - DOK55 manufacturer and serial number from the DOK55 report (Dec 2026).
  * - WBC67 serial number from the water bath report template (Cal_Report_WBK72.docx).
@@ -23,6 +25,8 @@ const MSD = {
 const OVEN = 'msd-drying-oven';
 const BATH = 'msd-water-bath';
 const FURNACE = 'msd-furnace';
+const VACUUM = 'msd-vacuum-oven';
+const VACUUM_3 = [{ setpoint: '35', tolerance: '5' }, { setpoint: '50', tolerance: '2' }, { setpoint: '110', tolerance: '2' }];
 const points = (list, tolerance) => list.map((setpoint) => ({ setpoint, tolerance }));
 
 const UNITS = [
@@ -34,6 +38,11 @@ const UNITS = [
   { profile: BATH, name: 'Water Bath', tag: 'WBC67', serialNo: 'U11739002', setPoints: points(['30', '50', '70'], '1') },
   { profile: BATH, name: 'Water Bath', tag: 'CRE26', setPoints: points(['25'], '1') },
   ...['MFJ46', 'MFL09', 'QCMF04', 'BQUFUR02'].map((tag) => ({ profile: FURNACE, name: 'Furnace', tag, setPoints: points(['450', '800', '1025'], '25') })),
+  { profile: VACUUM, name: 'Vacuum Oven', tag: 'QCVO06', setPoints: VACUUM_3 },
+  { profile: VACUUM, name: 'Vacuum Oven', tag: 'VOL34', manufacturer: 'Binder', serialNo: '2022000000978', setPoints: VACUUM_3 },
+  { profile: VACUUM, name: 'Vacuum Oven', tag: 'VOL35', setPoints: VACUUM_3 },
+  { profile: VACUUM, name: 'Vacuum Oven', tag: 'VOL98', manufacturer: 'Binder', serialNo: '20230000022272', setPoints: VACUUM_3 },
+  ...['502VO1', '502VO8'].map((tag) => ({ profile: VACUUM, name: 'Vacuum Oven', tag, setPoints: points(['50', '110'], '2') })),
 ];
 
 /**

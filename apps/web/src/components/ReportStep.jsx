@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { FileIcon, WarningIcon } from './icons.jsx';
+import { FileIcon, WarningIcon, PencilIcon } from './icons.jsx';
 
 /** hh:mm of an ISO time (display only). */
 const time = (iso) => iso.slice(11, 16);
@@ -103,6 +103,15 @@ export default function ReportStep({ job, results, reportText }) {
           <div className="muted small">Opens in a new tab. Use Print → Save as PDF there.</div>
         </div>
         <a className="button primary big" href={api.reportUrl(job.id)} target="_blank" rel="noreferrer">Open report</a>
+      </section>
+
+      <section className="card report-card">
+        <span className="report-icon"><PencilIcon /></span>
+        <div className="report-text">
+          <div className="strong">Service report</div>
+          <div className="muted small">Written from this job; edit it on the page, add photos and tables, then sign and print.</div>
+        </div>
+        <a className="button big" href={`#/jobs/${job.id}/service-report`}>Service report</a>
       </section>
 
     </>

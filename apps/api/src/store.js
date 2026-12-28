@@ -17,7 +17,7 @@ import { badRequest } from './lib/errors.js';
  * "emp-<number>" and "ref-<number>" from their numeric id.
  */
 
-const ID_PATTERN = /^(ref|job|sp|eq|emp)-([0-9a-f]{8}|[1-9][0-9]{0,8})$/;
+const ID_PATTERN = /^(ref|job|sp|eq|emp|img)-([0-9a-f]{8}|[1-9][0-9]{0,8})$/;
 
 export function newId(prefix) {
   return `${prefix}-${crypto.randomBytes(4).toString('hex')}`;
@@ -350,6 +350,32 @@ export function createStore(pool) {
                VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [jobId, meta.storedName, meta.originalName, meta.sha256, meta.sizeBytes, buffer, meta.uploadedAt]);
       return meta;
+    },
+    // Service reports (one per job) and their photos
+    async getServiceReport(jobId) {
+      if (!isValidId(jobId)) return null;
+      const rows = await q(`SELECT data FROM osc_service_reports WHERE job_id = $1`, [jobId]);
+      return rows.length ? rows[0].data : null;
+    },
+    async saveServiceReport(jobId, report) {
+      await q(`INSERT INTO osc_service_reports (job_id, data) VALUES ($1, $2)
+               ON CONFLICT (job_id) DO UPDATE SET data = $2, updated_at = NOW()`, [jobId, JSON.stringify(report)]);
+      return report;
+    },
+    async saveServiceImage(jobId, buffer, originalName, contentType) {
+      const id = newId('img');
+      await q(`INSERT INTO osc_service_report_images (id, job_id, original_name, content_type, sha256, size_bytes, content)
+               VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [id, jobId, String(originalName ?? 'photo').slice(0, 200), contentType, sha256(buffer), buffer.length, buffer]);
+      return { id };
+    },
+    async listServiceImageIds(jobId) {
+      return (await q(`SELECT id FROM osc_service_report_images WHERE job_id = $1`, [jobId])).map((r) => r.id);
+    },
+    async readServiceImage(jobId, id) {
+      if (!isValidId(id)) return null;
+      const rows = await q(`SELECT content, content_type FROM osc_service_report_images WHERE job_id = $1 AND id = $2`, [jobId, id]);
+      return rows.length ? { content: rows[0].content, contentType: rows[0].content_type } : null;
     },
     async readJobFile(jobId, storedName) {
       const rows = await q(`SELECT content FROM osc_job_files WHERE job_id = $1 AND stored_name = $2`, [jobId, storedName]);

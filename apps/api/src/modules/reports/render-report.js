@@ -23,7 +23,8 @@ export function renderReportHtml(data) {
     ? [coverSheet(data, WATER_BATH_COVER), ...waterBathSheets(data), ...certificateSheets(data)]
     : layout === 'furnace'
       ? [coverSheet(data, WATER_BATH_COVER), furnaceSheet(data), ...certificateSheets(data)]
-      : [coverSheet(data), ...resultsSheets(data), ...certificateSheets(data), ...dataSheets(data)];
+      : [coverSheet(data), ...resultsSheets(data), ...certificateSheets(data),
+        ...(data.profile?.reportVariant === 'vacuum' ? vacuumDataSheets(data) : dataSheets(data))];
   const total = bodies.length;
   const sheets = bodies.map((body, i) => sheet(body, i + 1, total)).join('\n');
   const title = `Calibration Report ${job.reportNo || ''} - ${job.equipment.name}${job.equipment.tag ? ` (${job.equipment.tag})` : ''}`;
@@ -199,9 +200,21 @@ ${fieldRows([
 </div>`;
 }
 
+/**
+ * Name printed in the report's Reference Equipment table: without the CR code in front
+ * ("CR006 AccuMac Precision Thermometer…" → "AccuMac Precision Thermometer…", user decision 28 Dec 2026).
+ * The screens keep the code.
+ */
+function reportReferenceName(r) {
+  const name = String(r.name ?? '');
+  const code = String(r.code ?? '').trim();
+  if (code && name.toUpperCase().startsWith(`${code.toUpperCase()} `)) return name.slice(code.length).trim();
+  return name.replace(/^CR\d{3,}\s+/i, '');
+}
+
 function referenceTable(references) {
   const rows = references
-    .map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.serialNo)}</td><td>${esc(r.certificateNo)}</td><td>${esc(formatDate(r.dueDate))}</td></tr>`)
+    .map((r) => `<tr><td>${esc(reportReferenceName(r))}</td><td>${esc(r.serialNo)}</td><td>${esc(r.certificateNo)}</td><td>${esc(formatDate(r.dueDate))}</td></tr>`)
     .join('');
   return `<table class="grid"><thead><tr><th>Equipment</th><th>Serial Number</th><th>Calibration Certificate Number</th><th>Recalibration Date</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -287,6 +300,44 @@ function dataSheets({ setPoints }) {
 <tr><th></th><th>${esc(title)}${i > 0 ? ' (continued)' : ''}</th><th></th></tr>
 <tr><th>Time</th><th>Reference (°C)</th><th>Deviation (Reference - Set point)</th></tr>
 </thead>
+<tbody>${body}</tbody></table>
+${summary}
+</div>`);
+    });
+  }
+  return sheets;
+}
+
+/**
+ * Vacuum oven readings pages as in the VOL98 report (1230631): title "Set Point 35 Deg C (11:59-16:00)"
+ * (times of the first and last reading of the window), columns Time | t(C) | Deviation (Reference - Set
+ * Point), no grid lines; maximum / minimum readings highlighted; then a boxed Maximum / Minimum / Average table.
+ */
+function vacuumDataSheets({ setPoints }) {
+  const sheets = [];
+  for (const { setPoint, result } of setPoints) {
+    if (!result.ready) continue;
+    const title = `Set Point ${setPoint.setpoint} Deg C (${hourMinute(result.window.start)}-${hourMinute(result.window.end)})`;
+    const chunks = [];
+    for (let i = 0; i < Math.max(result.rows.length, 1); i += ROWS_PER_SHEET) chunks.push(result.rows.slice(i, i + ROWS_PER_SHEET));
+    chunks.forEach((rows, i) => {
+      const last = i === chunks.length - 1;
+      const body = rows.map((row) => {
+        const value = row.value === null ? row.rawText : row.roundedValue;
+        const cls = isExtreme(row.value, result) ? ' class="hl"' : '';
+        return `<tr><td>${esc(timeOf(row.timestamp))}</td><td${cls}>${esc(value)}</td><td>${esc(row.roundedDeviation ?? '')}</td></tr>`;
+      }).join('');
+      const summary = last
+        ? `<table class="vac-summary">
+<tr><td>Maximum</td><td>${esc(result.rounded.max)}</td></tr>
+<tr><td>Minimum</td><td>${esc(result.rounded.min)}</td></tr>
+<tr><td>Average</td><td>${esc(result.rounded.mean)}</td></tr>
+</table>`
+        : '';
+      sheets.push(`<div class="data-block vac">
+<p class="vac-title">${esc(title)}${i > 0 ? ' (continued)' : ''}</p>
+<table class="vac-data">
+<thead><tr><th>Time</th><th>t(C)</th><th>Deviation (Reference - Set Point)</th></tr></thead>
 <tbody>${body}</tbody></table>
 ${summary}
 </div>`);
