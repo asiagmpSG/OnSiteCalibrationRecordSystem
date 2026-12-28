@@ -124,6 +124,15 @@ export default function JobPage({ jobId, step: stepParam, presetEquipmentId = nu
         })}
       </nav>
 
+      <div className="stepper-mini">
+        <div className="small"><span className="muted">Step {step} of 4 ·</span> <b>{STEPS[step - 1]}</b></div>
+        <div className="bars">
+          {STEPS.map((label, i) => (
+            <button key={label} type="button" aria-label={`Step ${i + 1}: ${label}`} className={i + 1 <= step || done[i + 1] ? 'on' : ''} disabled={!jobId} onClick={() => go(i + 1)} />
+          ))}
+        </div>
+      </div>
+
       <ErrorBox message={error} />
 
       {step === 1 && equipment !== null && (

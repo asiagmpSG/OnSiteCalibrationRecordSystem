@@ -74,7 +74,7 @@ export default function BathReadingsCard({ jobId, setPoint, references, profile,
           <>
             <p className="muted small">After the bath has stabilised, read the reference and the bath display every 5 minutes for 15 minutes.</p>
             <div className="scroll-x">
-              <table className="list bath-table">
+              <table className="list bath-table phone-cards">
                 <thead>
                   <tr><th>Time (min)</th><th>Reference (°C)</th><th>Bath display (°C)</th><th>Deviation (°C)</th><th>Result</th></tr>
                 </thead>
@@ -83,11 +83,11 @@ export default function BathReadingsCard({ jobId, setPoint, references, profile,
                     const r = byMinute.get(row.minute);
                     return (
                       <tr key={row.minute}>
-                        <td><b>{row.minute}</b></td>
-                        <td><input inputMode="decimal" aria-label={`Reference at ${row.minute} min`} value={row.reference} onChange={set(i, 'reference')} /></td>
-                        <td><input inputMode="decimal" aria-label={`Bath display at ${row.minute} min`} value={row.display} onChange={set(i, 'display')} /></td>
-                        <td>{r?.deviation ?? <span className="muted">—</span>}</td>
-                        <td>
+                        <td className="c-sp"><b>{row.minute}</b><span className="cell-unit"> min</span></td>
+                        <td className="c-a"><span className="cell-label" aria-hidden="true">Reference</span><input inputMode="decimal" aria-label={`Reference at ${row.minute} min`} value={row.reference} onChange={set(i, 'reference')} /></td>
+                        <td className="c-b"><span className="cell-label" aria-hidden="true">Bath display</span><input inputMode="decimal" aria-label={`Bath display at ${row.minute} min`} value={row.display} onChange={set(i, 'display')} /></td>
+                        <td className="c-diff"><span className="cell-label" aria-hidden="true">Deviation</span>{r?.deviation ?? <span className="muted">—</span>}</td>
+                        <td className="c-res">
                           {r?.within === true && <span className="status ready">Pass</span>}
                           {r?.within === false && <span className="status fail">Fail</span>}
                           {(r?.within ?? null) === null && <span className="muted">—</span>}

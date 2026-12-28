@@ -1,7 +1,7 @@
 import { useRegister } from '../useRegister.js';
 import { jobState, unitStatus, customersFrom, customerHref } from '../status.js';
 import ErrorBox from '../components/ErrorBox.jsx';
-import { BuildingIcon, ChevronIcon, PlusIcon } from '../components/icons.jsx';
+import { BuildingIcon, ChevronIcon, PlusIcon, ArrowRightIcon } from '../components/icons.jsx';
 
 const today = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -19,7 +19,7 @@ export default function HomePage() {
           <p className="muted">{today()}</p>
         </div>
         <span className="spacer" />
-        <a className="button with-icon" href="#/customers"><BuildingIcon /> Customers</a>
+        <a className="button with-icon desktop-only" href="#/customers"><BuildingIcon /> Customers</a>
         <a className="button primary with-icon" href="#/jobs/new"><PlusIcon /> New job</a>
       </div>
       <ErrorBox message={error} />
@@ -36,9 +36,10 @@ export default function HomePage() {
                   <div className="muted small">{job.customer}{job.reportNo ? ` · Report ${job.reportNo}` : ''}</div>
                 </div>
                 <span className={`status ${state.key === 'signature' ? 'waiting' : 'progress'}`}>{state.label}</span>
+                <span className="row-chevron"><ChevronIcon /></span>
               </a>
             ))}
-            <a className="more-link" href="#/jobs">All jobs →</a>
+            <a className="button with-icon more-button" href="#/jobs">All jobs <ArrowRightIcon /></a>
           </section>
           <section className="card">
             <h2>Customers</h2>
@@ -56,7 +57,7 @@ export default function HomePage() {
                 </a>
               );
             })}
-            <a className="more-link" href="#/customers/new">+ Add customer</a>
+            <a className="button add with-icon more-button" href="#/customers/new"><PlusIcon /> Add customer</a>
           </section>
         </div>
       )}

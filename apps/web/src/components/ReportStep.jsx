@@ -31,7 +31,7 @@ export default function ReportStep({ job, results, reportText }) {
         <h2>Results</h2>
         {results?.length ? (
           <div className="scroll-x">
-            <table className="list plain">
+            <table className="list plain stack">
               <thead>
                 {single ? <tr><th>Set point</th><th>Display (a)</th><th>Thermocouple (b)</th><th>a − b</th><th>Result</th></tr> : display
                   ? <tr><th>Set point</th><th>Readings</th><th>Largest deviation</th><th>Result</th></tr>
@@ -43,13 +43,13 @@ export default function ReportStep({ job, results, reportText }) {
                   if (single) {
                     return (
                       <tr key={r.setPointId}>
-                        <td><b>{r.setpoint} °C</b> <span className="muted">± {r.tolerance}</span></td>
+                        <td className="stack-head"><b>{r.setpoint} °C</b> <span className="muted">± {r.tolerance}</span></td>
                         {r.ready ? (
                           <>
-                            <td>{r.row.display}</td>
-                            <td>{r.row.reference}</td>
-                            <td>{r.row.difference}</td>
-                            <td>{r.row.pass ? <span className="status ready">Pass</span> : <span className="status fail">Fail</span>}</td>
+                            <td data-label="Display (a)">{r.row.display}</td>
+                            <td data-label="Thermocouple (b)">{r.row.reference}</td>
+                            <td data-label="a − b">{r.row.difference}</td>
+                            <td data-label="Result">{r.row.pass ? <span className="status ready">Pass</span> : <span className="status fail">Fail</span>}</td>
                           </>
                         ) : <td colSpan={4} className="muted">{r.reason}</td>}
                       </tr>
@@ -58,12 +58,12 @@ export default function ReportStep({ job, results, reportText }) {
                   if (display) {
                     return (
                       <tr key={r.setPointId}>
-                        <td><b>{r.setpoint} °C</b> <span className="muted">± {r.tolerance}</span></td>
+                        <td className="stack-head"><b>{r.setpoint} °C</b> <span className="muted">± {r.tolerance}</span></td>
                         {r.ready ? (
                           <>
-                            <td>{r.rows.length} (0 to 15 min)</td>
-                            <td>{r.largestDeviation} °C</td>
-                            <td>{r.allWithin ? <span className="status ready">Pass</span> : <span className="status fail">Fail: {r.outside} outside tolerance</span>}</td>
+                            <td data-label="Readings">{r.rows.length} (0 to 15 min)</td>
+                            <td data-label="Largest deviation">{r.largestDeviation} °C</td>
+                            <td data-label="Result">{r.allWithin ? <span className="status ready">Pass</span> : <span className="status fail">Fail: {r.outside} outside tolerance</span>}</td>
                           </>
                         ) : <td colSpan={3} className="muted">{r.reason}</td>}
                       </tr>
@@ -71,14 +71,14 @@ export default function ReportStep({ job, results, reportText }) {
                   }
                   return (
                     <tr key={r.setPointId}>
-                      <td><b>{r.setpoint} °C</b> <span className="muted">± {r.tolerance}</span></td>
+                      <td className="stack-head"><b>{r.setpoint} °C</b> <span className="muted">± {r.tolerance}</span></td>
                       {r.ready ? (
                         <>
-                          <td>{win ? `${time(win.start)} → ${time(win.end)} · ${r.readingCount}` : ''}</td>
-                          <td>{r.rounded.max}</td>
-                          <td>{r.rounded.min}</td>
-                          <td>{r.rounded.mean}</td>
-                          <td>
+                          <td data-label="Window">{win ? `${time(win.start)} → ${time(win.end)} · ${r.readingCount}` : ''}</td>
+                          <td data-label="Max">{r.rounded.max}</td>
+                          <td data-label="Min">{r.rounded.min}</td>
+                          <td data-label="Average">{r.rounded.mean}</td>
+                          <td data-label="Result">
                             {r.readingsOutsideTolerance === 0
                               ? <span className="status ready">Within tolerance</span>
                               : <span className="status fail">{r.readingsOutsideTolerance} outside tolerance</span>}

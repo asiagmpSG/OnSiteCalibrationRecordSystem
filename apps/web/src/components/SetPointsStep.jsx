@@ -66,7 +66,7 @@ export default function SetPointsStep({ job, references, profile, onSaveJob, onC
       )}
 
       {references.length > 0 && (
-        <AddSetPoints jobId={job.id} references={references} profile={profile} onAdded={onChanged} showTests={job.setPoints.length === 0} />
+        <AddSetPoints key={job.setPoints.length === 0 ? 'empty' : 'has'} jobId={job.id} references={references} profile={profile} onAdded={onChanged} showTests={job.setPoints.length === 0} />
       )}
     </div>
   );
@@ -82,9 +82,9 @@ function SetPointRow({ job, setPoint, references, run }) {
   if (!editing) {
     return (
       <tr>
-        <td><b>{setPoint.setpoint} °C</b></td>
-        <td>± {setPoint.tolerance} °C</td>
-        <td>
+        <td className="sp-cell"><b>{setPoint.setpoint} °C</b></td>
+        <td className="tol-cell">± {setPoint.tolerance} °C</td>
+        <td className="ref-cell">
           {reference ? referenceLabel(reference) : (
             <select
               className="needs-choice ref-select"
@@ -114,9 +114,9 @@ function SetPointRow({ job, setPoint, references, run }) {
   }
   return (
     <tr>
-      <td><input value={setpoint} onChange={(e) => setSetpoint(e.target.value)} size={5} /> °C</td>
-      <td>± <input value={tolerance} onChange={(e) => setTolerance(e.target.value)} size={4} /> °C</td>
-      <td>
+      <td className="sp-cell"><input value={setpoint} onChange={(e) => setSetpoint(e.target.value)} size={5} /> °C</td>
+      <td className="tol-cell">± <input value={tolerance} onChange={(e) => setTolerance(e.target.value)} size={4} /> °C</td>
+      <td className="ref-cell">
         <select className="ref-select" value={referenceId} onChange={(e) => setReferenceId(e.target.value)} disabled={Boolean(setPoint.data)} title={setPoint.data ? "The reference can't change once data is added" : ''}>
           {references.map((r) => <option key={r.id} value={r.id}>{referenceLabel(r)}</option>)}
         </select>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { formatDate } from '../format.js';
 import ErrorBox from '../components/ErrorBox.jsx';
-import { PlusIcon, SearchIcon } from '../components/icons.jsx';
+import { PlusIcon, SearchIcon, ChevronIcon } from '../components/icons.jsx';
 import { jobState } from '../status.js';
 
 const FILTERS = [
@@ -12,6 +12,8 @@ const FILTERS = [
   { key: 'done', label: 'Signed' },
 ];
 const STATUS_CLASS = { progress: 'progress', signature: 'signature', done: 'calibrated' };
+// Shorter filter names on phones
+const SHORT = { all: 'All', progress: 'In progress', signature: 'To sign', done: 'Signed' };
 
 export default function JobsPage() {
   const [jobs, setJobs] = useState(null);
@@ -48,7 +50,7 @@ export default function JobsPage() {
       <div className="chips" role="tablist" aria-label="Filter jobs">
         {FILTERS.map((f) => (
           <button key={f.key} type="button" role="tab" aria-selected={filter === f.key} className={`chip ${filter === f.key ? 'on' : ''}`} onClick={() => setFilter(f.key)}>
-            {f.label} · {count(f.key)}
+            <span className="desktop-only">{f.label} · {count(f.key)}</span><span className="mobile-only">{SHORT[f.key]}</span>
           </button>
         ))}
       </div>
@@ -57,7 +59,21 @@ export default function JobsPage() {
       {jobs === null && !error && <p className="muted">Loading…</p>}
       {jobs?.length === 0 && <p className="muted">No jobs yet. Click "New job" to start.</p>}
       {jobs?.length > 0 && (
-        <div className="card flush scroll-x">
+        <div className="job-list mobile-only">
+          {shown.map(({ job, state }) => (
+            <a key={job.id} className="job-row" href={`#/jobs/${job.id}/${state.step}`}>
+              <div className="grow">
+                <b>{job.equipment.name}{job.equipment.tag ? ` ${job.equipment.tag}` : ''}</b>
+                <span className={`dot-status ${state.key}`}>{state.label}</span>
+              </div>
+              <ChevronIcon />
+            </a>
+          ))}
+          {shown.length === 0 && <p className="muted">No jobs match.</p>}
+        </div>
+      )}
+      {jobs?.length > 0 && (
+        <div className="card flush scroll-x desktop-only">
           <table className="list jobs">
             <thead>
               <tr><th>Equipment</th><th>Report No.</th><th>Customer</th><th>Calibration date</th><th>Progress</th><th>Status</th></tr>

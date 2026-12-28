@@ -8,7 +8,7 @@ import UnitPage from './pages/UnitPage.jsx';
 import EmployeesPage from './pages/EmployeesPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import { api } from './api.js';
-import { HomeIcon, BuildingIcon, JobsIcon, ThermometerIcon, PeopleIcon } from './components/icons.jsx';
+import { HomeIcon, BuildingIcon, JobsIcon, ThermometerIcon, PeopleIcon, MenuIcon, ClearIcon, LogoutIcon } from './components/icons.jsx';
 import BrandLogo from './components/BrandLogo.jsx';
 
 /**
@@ -76,9 +76,29 @@ function Shell({ user, onLogout }) {
 
   const customersActive = path.startsWith('/customers') || path.startsWith('/equipment');
   const jobsActive = path === '/jobs' || Boolean(jobMatch);
+
+  // Phones: the menu is a drawer from the right (design board S). It closes on navigation,
+  // on Escape, and when the dimmed page behind it is tapped.
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => { setMenuOpen(false); }, [fullPath]);
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
   return (
-    <div className="shell">
-      <nav className="sidebar" aria-label="Main">
+    <div className={`shell${menuOpen ? ' menu-open' : ''}`}>
+      <header className="mobile-bar">
+        <a href="#/" className="mobile-brand"><BrandLogo height={26} tone="light" oneLine /></a>
+        <button type="button" className="menu-button" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="main-menu" onClick={() => setMenuOpen(true)}>
+          <MenuIcon />
+        </button>
+      </header>
+      <div className="drawer-overlay" aria-hidden="true" onClick={() => setMenuOpen(false)} />
+      <nav className="sidebar" id="main-menu" aria-label="Main">
+        <button type="button" className="drawer-close" aria-label="Close menu" onClick={() => setMenuOpen(false)}><ClearIcon /></button>
         <a href="#/" className="sidebar-brand">
           <BrandLogo height={40} tone="light" />
         </a>
@@ -93,7 +113,7 @@ function Shell({ user, onLogout }) {
           <span className="avatar" aria-hidden="true">{(user.name || '?').trim().charAt(0).toUpperCase()}</span>
           <div className="who"><b>{user.name}</b><span>{user.roleLabel}</span></div>
           <button type="button" className="logout" onClick={onLogout} aria-label="Log out" title="Log out">
-            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5M5 12h11" /></svg>
+            <LogoutIcon />
           </button>
         </div>
         <div className="sidebar-foot">Prototype · data saved in the database</div>

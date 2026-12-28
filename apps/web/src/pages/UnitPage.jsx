@@ -5,7 +5,7 @@ import { jobState, unitStatus, customerHref, typeHref } from '../status.js';
 import { formatDate } from '../format.js';
 import ErrorBox from '../components/ErrorBox.jsx';
 import EquipmentForm, { equipmentToForm } from '../components/EquipmentForm.jsx';
-import { PlusIcon, PencilIcon } from '../components/icons.jsx';
+import { PlusIcon, PencilIcon, ArrowRightIcon } from '../components/icons.jsx';
 
 /** One unit (e.g. oven DOK55): details, calibration status, history, and a new job for it. */
 export default function UnitPage({ id }) {
@@ -61,7 +61,7 @@ export default function UnitPage({ id }) {
           <h2>Calibration status</h2>
           <p className="status-line"><span className={`status ${status.key}`}>{status.label}</span>{status.due && <span>Next due <b>{formatDate(status.due)}</b></span>}</p>
           {status.lastJob && <p className="muted small">Last calibrated {formatDate(status.last)}{status.lastJob.reportNo ? ` · Report ${status.lastJob.reportNo}` : ''}</p>}
-          {status.openJob && <a className="more-link" href={`#/jobs/${status.openJob.id}/${jobState(status.openJob).step}`}>Continue the open job →</a>}
+          {status.openJob && <a className="button with-icon more-button" href={`#/jobs/${status.openJob.id}/${jobState(status.openJob).step}`}>Continue the open job <ArrowRightIcon /></a>}
         </section>
       </div>
 
@@ -69,20 +69,23 @@ export default function UnitPage({ id }) {
         <h2>Calibration history</h2>
         {status.jobs.length === 0 ? <p className="muted">No jobs yet for {unit.tag}.</p> : (
           <div className="scroll-x">
-            <table className="list plain">
+            <table className="list plain stack">
               <thead><tr><th>Report No.</th><th>Calibration date</th><th>Next due</th><th>Engineer</th><th>Status</th><th /></tr></thead>
               <tbody>
                 {status.jobs.map((job) => {
                   const state = jobState(job);
                   return (
                     <tr key={job.id}>
-                      <td><b>{job.reportNo || '-'}</b></td>
-                      <td>{formatDate(job.calibrationDate) || '—'}</td>
-                      <td>{formatDate(job.recalibrationDate) || '—'}</td>
-                      <td>{job.engineer || '—'}</td>
-                      <td><span className={`status ${state.key === 'done' ? 'calibrated' : state.key === 'signature' ? 'signature' : 'progress'}`}>{state.label}</span></td>
+                      <td className="stack-head"><b>{job.reportNo || '-'}</b></td>
+                      <td data-label="Calibration date">{formatDate(job.calibrationDate) || '—'}</td>
+                      <td data-label="Next due">{formatDate(job.recalibrationDate) || '—'}</td>
+                      <td data-label="Engineer">{job.engineer || '—'}</td>
+                      <td data-label="Status"><span className={`status ${state.key === 'done' ? 'calibrated' : state.key === 'signature' ? 'signature' : 'progress'}`}>{state.label}</span></td>
                       <td className="act">
-                        <a href={`#/jobs/${job.id}/${state.step}`}>Open job</a> · <a href={api.reportUrl(job.id)} target="_blank" rel="noreferrer">Report</a>
+                        <div className="row-actions">
+                          <a className="button small" href={`#/jobs/${job.id}/${state.step}`}>Open job</a>
+                          <a className="button small" href={api.reportUrl(job.id)} target="_blank" rel="noreferrer">Report</a>
+                        </div>
                       </td>
                     </tr>
                   );

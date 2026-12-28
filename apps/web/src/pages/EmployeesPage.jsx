@@ -52,7 +52,7 @@ export default function EmployeesPage() {
       {employees?.length === 0 && !adding && <p className="muted">No employees yet. Click "Add employee" to start.</p>}
       {employees?.length > 0 && (
         <div className="card flush scroll-x">
-          <table className="list jobs">
+          <table className="list jobs stack">
             <thead><tr><th>Name</th><th>Name on report / certificate</th><th>Login</th><th>Signature</th><th /></tr></thead>
             <tbody>
               {employees.map((e) => (
@@ -136,12 +136,12 @@ function EmployeeRow({ employee: e, run }) {
         </>
       ) : (
         <>
-          <td className="strong">{e.name}</td>
-          <td>{e.reportName}</td>
+          <td className="strong stack-head">{e.name}</td>
+          <td data-label="On report">{e.reportName}</td>
         </>
       )}
-      <td>{e.role ? ROLE_LABELS[e.role] ?? e.role : <span className="muted">No login</span>}</td>
-      <td>{e.signature ? <img className="signature-thumb" src={api.signatureUrl(e)} alt={`Signature of ${e.name}`} /> : <span className="muted">No signature yet</span>}</td>
+      <td data-label="Login">{e.role ? ROLE_LABELS[e.role] ?? e.role : <span className="muted">No login</span>}</td>
+      <td data-label="Signature">{e.signature ? <img className="signature-thumb" src={api.signatureUrl(e)} alt={`Signature of ${e.name}`} /> : <span className="muted">No signature yet</span>}</td>
       <td className="act">
         {editing ? (
           <form id={`edit-${e.id}`} className="row-actions" onSubmit={save}>

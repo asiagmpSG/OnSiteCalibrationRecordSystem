@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import ErrorBox from './ErrorBox.jsx';
 import { referenceLabel } from '../format.js';
+import { PlusIcon } from './icons.jsx';
 
 /**
  * Add one set point, or (when the job has none) all points of the profile's test
@@ -16,6 +17,8 @@ export default function AddSetPoints({ jobId, references, profile, onAdded, show
   const [referenceId, setReferenceId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Folded behind an "Add set point" button once the job has set points (less clutter).
+  const [open, setOpen] = useState(showTests);
 
   async function add(points) {
     setBusy(true);
@@ -26,12 +29,19 @@ export default function AddSetPoints({ jobId, references, profile, onAdded, show
       }
       setSetpoint('');
       setTolerance(profile.defaultTolerance ?? '');
+      setOpen(showTests);
       await onAdded();
     } catch (e) {
       setError(e.message);
     } finally {
       setBusy(false);
     }
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className="add with-icon add-wide" onClick={() => setOpen(true)}><PlusIcon /> Add set point</button>
+    );
   }
 
   return (
@@ -46,7 +56,8 @@ export default function AddSetPoints({ jobId, references, profile, onAdded, show
         </label>
         <label>Set point (°C)<input value={setpoint} onChange={(e) => setSetpoint(e.target.value)} size={6} /></label>
         <label>Tolerance (± °C)<input value={tolerance} onChange={(e) => setTolerance(e.target.value)} size={6} /></label>
-        <button type="button" disabled={busy || !referenceId || !setpoint || !tolerance} onClick={() => add([{ setpoint, tolerance }])}>Add</button>
+        <button type="button" className="primary" disabled={busy || !referenceId || !setpoint || !tolerance} onClick={() => add([{ setpoint, tolerance }])}>Add</button>
+        {!showTests && <button type="button" onClick={() => setOpen(false)}>Cancel</button>}
       </div>
       {showTests && Object.keys(profile.tests ?? {}).length > 0 && (
       <div className="inline wrap">

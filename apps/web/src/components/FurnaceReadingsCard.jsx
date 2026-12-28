@@ -80,7 +80,7 @@ export default function FurnaceReadingsCard({ job, references, onChanged }) {
           <>
             <p className="muted small">At each set point, let the furnace stabilise for at least 30 minutes, then enter the furnace LED display (a) and the thermocouple (b).</p>
             <div className="scroll-x">
-              <table className="list bath-table furnace-table">
+              <table className="list bath-table furnace-table phone-cards">
                 <thead>
                   <tr><th>Set point</th><th>LED display (a) °C</th><th>Thermocouple (b) °C</th><th>a − b</th><th>Checks</th><th>Result</th></tr>
                 </thead>
@@ -89,11 +89,11 @@ export default function FurnaceReadingsCard({ job, references, onChanged }) {
                     const r = results[i];
                     return (
                       <tr key={sp.id}>
-                        <td><b>{sp.setpoint} °C</b><div className="muted small">{sp.setpoint} ± {sp.tolerance}</div></td>
-                        <td><input inputMode="decimal" aria-label={`LED display at ${sp.setpoint} °C`} value={rows[i].display} onChange={set(i, 'display')} /></td>
-                        <td><input inputMode="decimal" aria-label={`Thermocouple at ${sp.setpoint} °C`} value={rows[i].reference} onChange={set(i, 'reference')} /></td>
-                        <td><b>{r.difference ?? <span className="muted">—</span>}</b></td>
-                        <td>
+                        <td className="c-sp"><b>{sp.setpoint} °C</b><div className="muted small">{sp.setpoint} ± {sp.tolerance}</div></td>
+                        <td className="c-a"><span className="cell-label" aria-hidden="true">Display (a)</span><input inputMode="decimal" aria-label={`LED display at ${sp.setpoint} °C`} value={rows[i].display} onChange={set(i, 'display')} /></td>
+                        <td className="c-b"><span className="cell-label" aria-hidden="true">Thermocouple (b)</span><input inputMode="decimal" aria-label={`Thermocouple at ${sp.setpoint} °C`} value={rows[i].reference} onChange={set(i, 'reference')} /></td>
+                        <td className="c-diff"><span className="cell-label" aria-hidden="true">a − b</span><b>{r.difference ?? <span className="muted">—</span>}</b></td>
+                        <td className="c-checks">
                           {r.pass === null ? <span className="muted">—</span> : (
                             <div className="checks">
                               <Check ok={r.aWithin} label="a in range" />
@@ -102,7 +102,7 @@ export default function FurnaceReadingsCard({ job, references, onChanged }) {
                             </div>
                           )}
                         </td>
-                        <td>
+                        <td className="c-res">
                           {r.pass === true && <span className="status ready">Pass</span>}
                           {r.pass === false && <span className="status fail">Fail</span>}
                           {r.pass === null && <span className="muted">—</span>}

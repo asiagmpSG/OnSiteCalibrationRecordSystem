@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import ErrorBox from './ErrorBox.jsx';
+import { ChevronDownIcon } from './icons.jsx';
 
 /** Flat form values from a stored job (or empty for a new one). */
 function toForm(job) {
@@ -69,6 +70,8 @@ function oneYearLess1Day(date) {
 export default function JobForm({ job, equipment, employees = [], presetEquipmentId = null, onSave }) {
   // "New job for DOK55" (from the unit's page) starts with that unit chosen.
   const preset = !job && presetEquipmentId ? equipment.find((e) => e.id === presetEquipmentId) : null;
+  // Phones show the main fields only; the rest folds under "More details".
+  const [showMore, setShowMore] = useState(false);
   const [form, setForm] = useState(() => ({ ...toForm(job), ...(preset ? equipmentFields(preset) : {}) }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -111,8 +114,8 @@ export default function JobForm({ job, equipment, employees = [], presetEquipmen
   }
 
   return (
-    <form className="card" onSubmit={submit}>
-      
+    <form className={`card job-form${showMore ? ' show-more' : ''}`} onSubmit={submit} onInvalidCapture={() => setShowMore(true)}>
+
 
       <div className="equipment-pick">
         <label>
@@ -135,20 +138,25 @@ export default function JobForm({ job, equipment, employees = [], presetEquipmen
 
       <div className="grid-2">
         <label>Report No.<input value={form.reportNo} onChange={set('reportNo')} /></label>
-        <label>Job No.<input value={form.jobNo} onChange={set('jobNo')} /></label>
-        <label>Customer *<input value={form.customerName} onChange={set('customerName')} required /></label>
-        <label>Customer address (one line per row)<textarea rows={3} value={form.customerAddress} onChange={set('customerAddress')} /></label>
-        <label>Equipment *<input value={form.equipmentName} onChange={set('equipmentName')} required /></label>
-        <label>Equipment ID / tag<input value={form.equipmentTag} onChange={set('equipmentTag')} /></label>
-        <label>Manufacturer<input value={form.manufacturer} onChange={set('manufacturer')} /></label>
-        <label>Serial number<input value={form.serialNo} onChange={set('serialNo')} /></label>
+        <label className="secondary">Job No.<input value={form.jobNo} onChange={set('jobNo')} /></label>
+        <label className="secondary">Customer *<input value={form.customerName} onChange={set('customerName')} required /></label>
+        <label className="secondary">Customer address (one line per row)<textarea rows={3} value={form.customerAddress} onChange={set('customerAddress')} /></label>
+        <label className="secondary">Equipment *<input value={form.equipmentName} onChange={set('equipmentName')} required /></label>
+        <label className="secondary">Equipment ID / tag<input value={form.equipmentTag} onChange={set('equipmentTag')} /></label>
+        <label className="secondary">Manufacturer<input value={form.manufacturer} onChange={set('manufacturer')} /></label>
+        <label className="secondary">Serial number<input value={form.serialNo} onChange={set('serialNo')} /></label>
         <label>Calibration date<input type="date" value={form.calibrationDate} onChange={changeCalibrationDate} /></label>
-        <label>Recalibration date (calibration date + 1 year − 1 day)<input type="date" value={form.recalibrationDate} onChange={set('recalibrationDate')} /></label>
+        <label className="secondary">Recalibration date (calibration date + 1 year − 1 day)<input type="date" value={form.recalibrationDate} onChange={set('recalibrationDate')} /></label>
         <EmployeeSelect label="Calibration engineer" value={form.engineerId} typed={form.engineer} onChange={set('engineerId')}
           employees={employees.filter((e) => e.role && e.role !== 'hr')} hint="Only employees with a login can sign." />
         <EmployeeSelect label="Approving officer" value={form.approvingOfficerId} typed={form.approvingOfficer} onChange={set('approvingOfficerId')}
           employees={employees.filter((e) => APPROVER_ROLES.includes(e.role) && e.id !== form.engineerId)} hint="Head Calibration Engineer or Management." />
       </div>
+
+      <button type="button" className="more-toggle mobile-only" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>
+        <span>{showMore ? 'Fewer details' : 'More details'} {!showMore && <span className="muted">job no., customer, serial…</span>}</span>
+        <ChevronDownIcon />
+      </button>
 
       <ErrorBox message={error} />
       <div className="actions">
