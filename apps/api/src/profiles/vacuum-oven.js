@@ -34,5 +34,8 @@ export const vacuumOven = {
   reportVariant: 'vacuum',
   // "This is an on-site calibration between RTD sensor and Vacuum Oven."
   methodBetween: 'RTD sensor',
+  // PM checklist done before calibration (user decisions 28 Dec 2026): the oven maintenance
+  // checklist (drying oven form DOK55), titled "Vacuum Oven Maintenance Checklist".
+  pm: { checklist: 'oven' },
   tests: {},
 };

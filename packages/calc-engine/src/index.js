@@ -9,3 +9,4 @@ export { checkReadings } from './quality.js';
 export { calculatePoint } from './calculate-point.js';
 export { compareWithDisplay } from './display-comparison.js';
 export { compareDisplayAndReference } from './furnace-comparison.js';
+export { pmParameterStatus } from './pm-check.js';

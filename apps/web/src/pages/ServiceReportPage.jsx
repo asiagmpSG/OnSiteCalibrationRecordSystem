@@ -521,11 +521,11 @@ export default function ServiceReportPage({ jobId }) {
 
   return (
     <div className="sr-page">
-      <div className="crumbs no-print"><a href="#/jobs">Jobs</a> / <a href={`#/jobs/${jobId}/4`}>{job ? `${job.equipment.name}${job.equipment.tag ? ` ${job.equipment.tag}` : ''}` : 'Job'}</a> / Service report</div>
+      <div className="crumbs no-print"><a href="#/jobs">Jobs</a> / <a href={`#/jobs/${jobId}/report`}>{job ? `${job.equipment.name}${job.equipment.tag ? ` ${job.equipment.tag}` : ''}` : 'Job'}</a> / Service report</div>
       <div className="page-head no-print">
         <h1>Service report</h1>
         <span className="spacer" />
-        <a className="button with-icon" href={`#/jobs/${jobId}/4`}><ArrowLeftIcon /> Back to the job</a>
+        <a className="button with-icon" href={`#/jobs/${jobId}/report`}><ArrowLeftIcon /> Back to the job</a>
       </div>
 
       <div className="sr-toolbar no-print">

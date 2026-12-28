@@ -57,7 +57,7 @@ function Shell({ user, onLogout }) {
   const fullPath = useHashPath();
   const [path, query = ''] = fullPath.split('?');
   const params = new URLSearchParams(query);
-  const jobMatch = path.match(/^\/jobs\/([\w-]+)(?:\/(\d))?$/);
+  const jobMatch = path.match(/^\/jobs\/([\w-]+)(?:\/(\d|report))?$/);
   const customerMatch = path.match(/^\/customers\/([^/]+)(?:\/([^/]+))?$/);
   const unitMatch = path.match(/^\/equipment\/([\w-]+)$/);
   const serviceMatch = path.match(/^\/jobs\/([\w-]+)\/service-report$/);
@@ -75,7 +75,7 @@ function Shell({ user, onLogout }) {
     page = <CustomersPage key={`${customer}/${type}`} customer={customer} type={type} />;
   } else if (unitMatch) page = <UnitPage key={unitMatch[1]} id={unitMatch[1]} />;
   else if (jobMatch) {
-    page = <JobPage key={fullPath} jobId={jobMatch[1] === 'new' ? null : jobMatch[1]} step={jobMatch[2] ? Number(jobMatch[2]) : 1} presetEquipmentId={params.get('equipment')} />;
+    page = <JobPage key={fullPath} jobId={jobMatch[1] === 'new' ? null : jobMatch[1]} step={jobMatch[2] === 'report' ? 'report' : jobMatch[2] ? Number(jobMatch[2]) : 1} presetEquipmentId={params.get('equipment')} />;
   } else page = <HomePage />;
 
   const customersActive = path.startsWith('/customers') || path.startsWith('/equipment');

@@ -28,7 +28,10 @@ export function serviceReportRoutes(store, { maxUploadBytes }) {
     return job;
   }
   async function current(job) {
-    return (await store.getServiceReport(job.id)) ?? { ...draftServiceReport(job, profiles[job.profile]), draft: true };
+    const saved = await store.getServiceReport(job.id);
+    if (saved) return saved;
+    const pm = profiles[job.profile]?.pm ? await store.getPmCheck(job.id) : null;
+    return { ...draftServiceReport(job, profiles[job.profile], pm), draft: true };
   }
 
   router.get('/:id/service-report', async (req, res) => {

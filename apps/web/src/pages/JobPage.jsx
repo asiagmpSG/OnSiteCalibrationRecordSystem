@@ -8,18 +8,20 @@ import SetPointCard from '../components/SetPointCard.jsx';
 import BathReadingsCard from '../components/BathReadingsCard.jsx';
 import FurnaceReadingsCard from '../components/FurnaceReadingsCard.jsx';
 import ReportStep from '../components/ReportStep.jsx';
+import PmStep from '../components/PmStep.jsx';
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, FileIcon } from '../components/icons.jsx';
 
-const STEPS = ['Details', 'Set points', 'Readings', 'Report'];
+const LABELS = { details: 'Details', pm: 'PM check', setpoints: 'Set points', readings: 'Readings', report: 'Report' };
 
 /**
- * One job, in four steps: 1 Details → 2 Set points → 3 Readings → 4 Report.
- * The step is part of the address (#/jobs/<id>/<step>), so refreshing keeps it.
- * jobId null = new job: only step 1 until it is created.
+ * One job, in steps: Details → (PM check, for equipment with a PM checklist) → Set points → Readings → Report.
+ * The step number is part of the address (#/jobs/<id>/<step>), so refreshing keeps it;
+ * #/jobs/<id>/report always opens the Report step. jobId null = new job: only Details until it is created.
+ * With a PM check, set points, readings and report open once the PM checklist is signed (user decision).
  */
 export default function JobPage({ jobId, step: stepParam, presetEquipmentId = null }) {
-  const step = jobId ? Math.min(Math.max(stepParam ?? 1, 1), STEPS.length) : 1;
   const [job, setJob] = useState(null);
+  const [pm, setPm] = useState(null);
   const [references, setReferences] = useState([]);
   const [equipment, setEquipment] = useState(null);
   const [employees, setEmployees] = useState([]);
@@ -49,7 +51,22 @@ export default function JobPage({ jobId, step: stepParam, presetEquipmentId = nu
     api.profiles().then(setProfiles).catch((e) => setError(e.message));
   }, [reloadJob]);
 
+  const profile = profiles.find((p) => p.code === (job?.profile ?? 'msd-drying-oven'));
+  const hasPm = Boolean(profile?.pm);
+  const KEYS = ['details', ...(hasPm ? ['pm'] : []), 'setpoints', 'readings', 'report'];
+  const STEPS = KEYS.map((k) => LABELS[k]);
+  const numberOf = (key) => KEYS.indexOf(key) + 1;
+  const wanted = stepParam === 'report' ? KEYS.length : stepParam ?? 1;
+  const step = jobId ? Math.min(Math.max(wanted, 1), KEYS.length) : 1;
+  const key = KEYS[step - 1];
   const go = (n) => { window.location.hash = `#/jobs/${jobId}/${n}`; };
+  const goTo = (k) => go(numberOf(k));
+
+  // Whether the PM checklist is signed (decides if the later steps are open).
+  useEffect(() => {
+    if (jobId && hasPm) api.getPm(jobId).then(setPm).catch((e) => setError(e.message));
+  }, [jobId, hasPm]);
+  const pmBlocks = hasPm && !pm?.signature;
 
   /** Save only the given fields; everything else on the job is sent unchanged. */
   async function saveJob(changes) {
@@ -64,13 +81,12 @@ export default function JobPage({ jobId, step: stepParam, presetEquipmentId = nu
       go(2);
     } else {
       const created = await api.createJob(details);
-      window.location.hash = `#/jobs/${created.id}/2`;
+      window.location.hash = `#/jobs/${created.id}/2`; // PM check, or Set points
     }
   }
 
-  if (jobId && !job) return error ? <ErrorBox message={error} /> : <p className="muted">Loading…</p>;
+  if ((jobId && !job) || (jobId && profiles.length === 0)) return error ? <ErrorBox message={error} /> : <p className="muted">Loading…</p>;
 
-  const profile = profiles.find((p) => p.code === (job?.profile ?? 'msd-drying-oven'));
   // Recording tests (ovens): hours per set point. Display tests (water baths): 15 min at 5-min readings.
   // Single tests (furnaces): one reading pair per set point after stabilising.
   const recording = profile?.method === 'recording';
@@ -79,12 +95,16 @@ export default function JobPage({ jobId, step: stepParam, presetEquipmentId = nu
   const perSetPoint = recording ? `${hours} h per set point`
     : single ? `one reading pair per set point, after at least ${profile.stabiliseMinutes ?? 30} min stabilisation`
       : '15 min per set point, every 5 min';
-  const done = {
-    1: Boolean(job),
-    2: Boolean(job?.setPoints.length),
-    3: Boolean(results?.length) && results.every((r) => r.ready),
-    4: false,
+  const doneBy = {
+    details: Boolean(job),
+    pm: Boolean(pm?.signature),
+    setpoints: Boolean(job?.setPoints.length),
+    readings: Boolean(results?.length) && results.every((r) => r.ready),
+    report: false,
   };
+  const done = Object.fromEntries(KEYS.map((k, i) => [i + 1, doneBy[k]]));
+  // Steps after the PM check stay shut until it is signed.
+  const shut = (n) => pmBlocks && n > numberOf('pm');
   const sp = job?.setPoints.find((s) => s.id === activeSp) ?? job?.setPoints[0];
   const spIndex = job ? job.setPoints.indexOf(sp) : -1;
 
@@ -114,7 +134,8 @@ export default function JobPage({ jobId, step: stepParam, presetEquipmentId = nu
               key={label}
               type="button"
               className={`step ${n === step ? 'current' : ''} ${done[n] ? 'done' : ''}`}
-              disabled={!jobId}
+              disabled={!jobId || shut(n)}
+              title={shut(n) ? 'Sign the PM check first' : undefined}
               onClick={() => go(n)}
             >
               <span className="step-no">{done[n] && n !== step ? <CheckIcon /> : n}</span>
@@ -125,31 +146,48 @@ export default function JobPage({ jobId, step: stepParam, presetEquipmentId = nu
       </nav>
 
       <div className="stepper-mini">
-        <div className="small"><span className="muted">Step {step} of 4 ·</span> <b>{STEPS[step - 1]}</b></div>
+        <div className="small"><span className="muted">Step {step} of {STEPS.length} ·</span> <b>{STEPS[step - 1]}</b></div>
         <div className="bars">
           {STEPS.map((label, i) => (
-            <button key={label} type="button" aria-label={`Step ${i + 1}: ${label}`} className={i + 1 <= step || done[i + 1] ? 'on' : ''} disabled={!jobId} onClick={() => go(i + 1)} />
+            <button key={label} type="button" aria-label={`Step ${i + 1}: ${label}`} className={i + 1 <= step || done[i + 1] ? 'on' : ''} disabled={!jobId || shut(i + 1)} onClick={() => go(i + 1)} />
           ))}
         </div>
       </div>
 
       <ErrorBox message={error} />
 
-      {step === 1 && equipment !== null && (
+      {pmBlocks && key !== 'details' && key !== 'pm' && (
+        <div className="check-box">The PM check isn't signed yet. <a href={`#/jobs/${jobId}/${numberOf('pm')}`}>Go to the PM check</a> and sign it first.</div>
+      )}
+
+      {key === 'details' && equipment !== null && (
         <JobForm job={job} equipment={equipment} employees={employees} presetEquipmentId={presetEquipmentId} onSave={saveDetails} />
       )}
 
-      {step === 2 && profile && (
+      {key === 'pm' && (
         <>
-          <SetPointsStep job={job} references={references} profile={profile} onSaveJob={saveJob} onChanged={reloadJob} />
-          <StepNav onBack={() => go(1)} onNext={() => go(3)} nextDisabled={!done[2]} />
+          <PmStep job={job} onChange={setPm} />
+          <StepNav
+            onBack={() => goTo('details')}
+            onNext={() => goTo('setpoints')}
+            nextLabel="Next: Set points"
+            nextDisabled={pmBlocks}
+            middle={pmBlocks ? <button type="button" className="sr-signbtn mobile-only pm-signbar" onClick={() => window.dispatchEvent(new Event('agmp:sign-pm'))}>Sign PM</button> : null}
+          />
         </>
       )}
 
-      {step === 3 && profile && (
+      {key === 'setpoints' && profile && !pmBlocks && (
+        <>
+          <SetPointsStep job={job} references={references} profile={profile} onSaveJob={saveJob} onChanged={reloadJob} />
+          <StepNav onBack={() => go(step - 1)} onNext={() => goTo('readings')} nextDisabled={!doneBy.setpoints} />
+        </>
+      )}
+
+      {key === 'readings' && profile && !pmBlocks && (
         <>
           {job.setPoints.length === 0 ? (
-            <p className="muted">No set points yet. Add them in step 2.</p>
+            <p className="muted">No set points yet. Add them in step {numberOf('setpoints')}.</p>
           ) : single ? (
             <FurnaceReadingsCard key={job.setPoints.map((s) => `${s.id}${s.referenceId}`).join()} job={job} references={references} onChanged={reloadJob} />
           ) : (
@@ -180,28 +218,29 @@ export default function JobPage({ jobId, step: stepParam, presetEquipmentId = nu
             </>
           )}
           <StepNav
-            onBack={() => go(2)}
-            onNext={!single && spIndex >= 0 && spIndex < job.setPoints.length - 1 ? () => setActiveSp(job.setPoints[spIndex + 1].id) : () => go(4)}
+            onBack={() => goTo('setpoints')}
+            onNext={!single && spIndex >= 0 && spIndex < job.setPoints.length - 1 ? () => setActiveSp(job.setPoints[spIndex + 1].id) : () => goTo('report')}
             nextLabel={!single && spIndex >= 0 && spIndex < job.setPoints.length - 1 ? `Next: ${job.setPoints[spIndex + 1].setpoint} °C` : single ? 'Next: Report' : 'Next'}
           />
         </>
       )}
 
-      {step === 4 && (
+      {key === 'report' && !pmBlocks && (
         <>
-          <ReportStep job={job} results={results} reportText={reportText} />
-          <StepNav onBack={() => go(3)} />
+          <ReportStep job={job} results={results} reportText={reportText} pm={hasPm ? pm : null} pmStep={numberOf('pm')} />
+          <StepNav onBack={() => goTo('readings')} />
         </>
       )}
     </>
   );
 }
 
-function StepNav({ onBack, onNext, nextLabel = 'Next', nextDisabled = false }) {
+function StepNav({ onBack, onNext, nextLabel = 'Next', nextDisabled = false, middle = null }) {
   return (
     <div className="step-nav">
       {onBack && <button type="button" onClick={onBack}><ArrowLeftIcon /> Back</button>}
       <span className="spacer" />
+      {middle}
       {onNext && <button type="button" className="primary" onClick={onNext} disabled={nextDisabled}>{nextLabel} <ArrowRightIcon /></button>}
     </div>
   );

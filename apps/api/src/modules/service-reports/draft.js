@@ -38,7 +38,8 @@ export function suggestServiceNo(date, engineerName) {
 
 const line = (t) => ({ type: 'p', runs: t ? [{ t }] : [] });
 
-export function draftServiceReport(job, profile) {
+/** pm: the job's PM checklist, if filled in first: its Contact Person and Service Reference No. are used. */
+export function draftServiceReport(job, profile, pm = null) {
   const dates = serviceDates(job);
   const eq = job.equipment ?? {};
   const points = (job.setPoints ?? []).map((sp) => String(sp.setpoint));
@@ -51,9 +52,9 @@ export function draftServiceReport(job, profile) {
   details.push(line(''));
   return {
     fields: {
-      serviceNo: suggestServiceNo(dates.first, job.engineer),
+      serviceNo: pm?.fields?.serviceRefNo || suggestServiceNo(dates.first, job.engineer),
       organization: job.customer?.name ?? '',
-      customerName: '',
+      customerName: pm?.fields?.contactPerson ?? '',
       address: (job.customer?.addressLines ?? []).join(', '),
       servicedBy: job.engineer ?? '',
       serviceDate: dates.text,

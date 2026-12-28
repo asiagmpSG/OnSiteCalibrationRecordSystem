@@ -362,6 +362,16 @@ export function createStore(pool) {
                ON CONFLICT (job_id) DO UPDATE SET data = $2, updated_at = NOW()`, [jobId, JSON.stringify(report)]);
       return report;
     },
+    async getPmCheck(jobId) {
+      if (!isValidId(jobId)) return null;
+      const rows = await q(`SELECT data FROM osc_pm_checks WHERE job_id = $1`, [jobId]);
+      return rows.length ? rows[0].data : null;
+    },
+    async savePmCheck(jobId, pm) {
+      await q(`INSERT INTO osc_pm_checks (job_id, data) VALUES ($1, $2)
+               ON CONFLICT (job_id) DO UPDATE SET data = $2, updated_at = NOW()`, [jobId, JSON.stringify(pm)]);
+      return pm;
+    },
     async saveServiceImage(jobId, buffer, originalName, contentType) {
       const id = newId('img');
       await q(`INSERT INTO osc_service_report_images (id, job_id, original_name, content_type, sha256, size_bytes, content)

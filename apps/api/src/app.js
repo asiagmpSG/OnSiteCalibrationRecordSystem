@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { referenceRoutes } from './modules/references/routes.js';
 import { employeeRoutes } from './modules/employees/routes.js';
 import { jobRoutes } from './modules/jobs/routes.js';
+import { pmRoutes } from './modules/pm/routes.js';
 import { serviceReportRoutes } from './modules/service-reports/routes.js';
 import { reportRoutes } from './modules/reports/routes.js';
 import { equipmentRoutes } from './modules/equipment/routes.js';
@@ -87,6 +88,7 @@ export function createApp({ store, maxUploadBytes = 20 * 1024 * 1024 }) {
   app.use('/api/employees', employeeRoutes(store, { maxUploadBytes }));
   app.use('/api/jobs', reportRoutes(store));
   app.use('/api/jobs', serviceReportRoutes(store, { maxUploadBytes }));
+  app.use('/api/jobs', pmRoutes(store));
   app.use('/api/jobs', jobRoutes(store, { maxUploadBytes }));
 
   // The screens, once built with "npm run build -w @agmp/web", are served from the same address.

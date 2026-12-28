@@ -65,6 +65,12 @@ export const api = {
   signServiceReport: (jobId, password) => request('POST', `/jobs/${jobId}/service-report/signature`, { password }),
   unsignServiceReport: (jobId) => request('DELETE', `/jobs/${jobId}/service-report/signature`),
   reportText: (id) => request('GET', `/jobs/${id}/report-text`),
+  // PM checklist (before calibration; equipment types that have one)
+  getPm: (jobId) => request('GET', `/jobs/${jobId}/pm`),
+  savePm: (jobId, body) => request('PUT', `/jobs/${jobId}/pm`, body),
+  signPm: (jobId, password) => request('POST', `/jobs/${jobId}/pm/signature`, { password }),
+  unsignPm: (jobId) => request('DELETE', `/jobs/${jobId}/pm/signature`),
+  pmReportUrl: (jobId) => `/api/jobs/${jobId}/pm/report`,
 
   addSetPoint: (jobId, data) => request('POST', `/jobs/${jobId}/set-points`, data),
   updateSetPoint: (jobId, spId, data) => request('PUT', `/jobs/${jobId}/set-points/${spId}`, data),

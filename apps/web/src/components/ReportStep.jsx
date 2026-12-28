@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { FileIcon, WarningIcon, PencilIcon } from './icons.jsx';
+import { FileIcon, WarningIcon, PencilIcon, CheckIcon } from './icons.jsx';
 
 /** hh:mm of an ISO time (display only). */
 const time = (iso) => iso.slice(11, 16);
@@ -8,7 +8,7 @@ const time = (iso) => iso.slice(11, 16);
  * Step 4: the results of every set point and the things to check, before opening the report.
  * The method and results text in the report are generated (exact issued wording); not edited here.
  */
-export default function ReportStep({ job, results, reportText }) {
+export default function ReportStep({ job, results, reportText, pm = null, pmStep = 2 }) {
   // Display-vs-reference results (water baths) have rows and Pass / Fail instead of max / min / average.
   const display = results?.some((r) => r.method === 'display');
   // One reading pair per set point (furnaces): display (a), thermocouple (b), a − b and Pass / Fail.
@@ -114,6 +114,27 @@ export default function ReportStep({ job, results, reportText }) {
         <a className="button big" href={`#/jobs/${job.id}/service-report`}>Service report</a>
       </section>
 
+      {pm && (
+        <section className="card report-card">
+          <span className="report-icon"><CheckIcon /></span>
+          <div className="report-text">
+            <div className="strong">PM checklist</div>
+            <div className="muted small">{pmSummary(pm)}</div>
+          </div>
+          <a className="button" href={`#/jobs/${job.id}/${pmStep}`}>Edit PM</a>
+          <a className="button primary big" href={api.pmReportUrl(job.id)} target="_blank" rel="noreferrer">Download PM checklist (PDF)</a>
+        </section>
+      )}
+
     </>
   );
+}
+
+/** "Signed 21 Jul 2026 by Poh Zi Xing · 6 Pass, 1 Fail, 1 NA" */
+function pmSummary(pm) {
+  const n = (a) => pm.items.filter((x) => x === a).length;
+  const counts = `${n('pass')} Pass, ${n('fail')} Fail, ${n('na')} NA`;
+  if (!pm.signature) return `Not signed yet · ${counts}`;
+  const signed = new Date(pm.signature.signedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
+  return `Signed ${signed} by ${pm.signature.name} · ${counts}`;
 }

@@ -34,6 +34,8 @@ export const dryingOven = {
   // Report layout: the oven report (DOK55 format).
   report: 'oven',
   // Set points a new job starts with (user decision, 8 Dec 2026); can be changed in step 2.
+  // PM checklist done before calibration: the Drying Oven Maintenance Checklist (DOK55 form; user, 28 Dec 2026).
+  pm: { checklist: 'oven' },
   defaultTest: 'performance',
   tests: {
     performance: {
