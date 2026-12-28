@@ -72,7 +72,8 @@ table.bath { font-size: 10pt; margin-bottom: 2mm; }
 table.bath th { font-weight: bold; padding: 1mm 1.5mm; }
 table.bath td { padding: 0.9mm 1.5mm; }
 /* Furnace report (MFJ46 template): one row per set point, then a Comments box */
-table.furnace { font-size: 10pt; margin-bottom: 4mm; }
+table.furnace { font-size: 10pt; margin-bottom: 4mm; table-layout: fixed; width: 100%; }
+table.furnace .nowrap { white-space: nowrap; }
 table.furnace th { padding: 1mm 1.5mm; }
 table.furnace td { padding: 1.5mm; }
 .comments-box { border: 0.6pt solid #000; min-height: 45mm; padding: 2mm 3mm; margin-top: 4mm; font-size: 10pt; }

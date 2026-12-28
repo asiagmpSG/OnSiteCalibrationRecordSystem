@@ -348,11 +348,18 @@ function furnaceSheet(data) {
   return `<p class="report-no"><b>Report No.:</b> ${esc(job.reportNo)}</p>
 <h2>Reference Equipment</h2>${referenceTable(references)}
 <h2>Calibration result</h2>
-<table class="grid furnace"><thead><tr><th>Temperature °C<br>(Set point)</th><th>Temperature °C<br>LED Display<br>(a)</th><th>Temperature °C<br>Thermocouple<br>(b)</th><th>Acceptance Criteria °C<br>(both a and b)</th><th>Acceptance Criteria °C<br>(a – b)</th><th>Result<br>(a – b)</th><th>Pass / Fail</th></tr></thead>
+<table class="grid furnace">${FURNACE_COLUMNS}<thead><tr><th>Temperature °C<br>(Set point)</th><th>Temperature °C<br>LED Display<br>(a)</th><th>Temperature °C<br>Thermocouple<br>(b)</th><th>Acceptance Criteria °C<br>(both a and b)</th><th>Acceptance Criteria °C<br><span class="nowrap">(a – b)</span></th><th>Result<br><span class="nowrap">(a – b)</span></th><th>Pass / Fail</th></tr></thead>
 <tbody>${rows}</tbody></table>
 <div class="comments-box"><b>Comments:</b><div class="comments-text">${esc(comments).replace(/\n/g, '<br>')}</div></div>
 ${signOff}`;
 }
+
+/**
+ * Column widths of the result table, from the MFJ46 template's table grid (twips
+ * 1379, 1285, 1399, 1432, 1188, 1284, 1275), so "Result (a – b)" gets the same room as in Word.
+ */
+const FURNACE_COLUMNS = '<colgroup>' + [1379, 1285, 1399, 1432, 1188, 1284, 1275]
+  .map((w) => `<col style="width: ${((w / 9242) * 100).toFixed(1)}%">`).join('') + '</colgroup>';
 
 /** "25" → "25.0", as printed in the furnace template ("450±25.0"); more decimals are kept. */
 function toleranceOneDecimal(tolerance) {

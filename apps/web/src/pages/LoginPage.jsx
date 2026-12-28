@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import ErrorBox from '../components/ErrorBox.jsx';
+import BrandLogo from '../components/BrandLogo.jsx';
 
 /** Log in with the calibration lab system's login: work email (or username) and password. */
 export default function LoginPage({ onLogin }) {
@@ -26,8 +27,7 @@ export default function LoginPage({ onLogin }) {
     <div className="login-wrap">
       <form className="login-card" onSubmit={submit}>
         <div className="brand">
-          <img src="/api/assets/agmp-logo.png" alt="Asia GMP" />
-          <span>On-site<br />Calibration</span>
+          <BrandLogo height={56} />
         </div>
         <h1>Log in</h1>
         <p className="muted small">Use the same email and password as the calibration lab system.</p>

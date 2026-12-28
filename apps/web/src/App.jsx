@@ -9,6 +9,7 @@ import EmployeesPage from './pages/EmployeesPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import { api } from './api.js';
 import { HomeIcon, BuildingIcon, JobsIcon, ThermometerIcon, PeopleIcon } from './components/icons.jsx';
+import BrandLogo from './components/BrandLogo.jsx';
 
 /**
  * Page switching by the part of the address after "#":
@@ -79,17 +80,21 @@ function Shell({ user, onLogout }) {
     <div className="shell">
       <nav className="sidebar" aria-label="Main">
         <a href="#/" className="sidebar-brand">
-          <img src="/api/assets/agmp-logo.png" alt="Asia GMP" />
-          <span>On-site<br />Calibration</span>
+          <BrandLogo height={40} tone="light" />
         </a>
+        <div className="side-group">Work</div>
         <a href="#/" className={`side-link ${path === '/' ? 'active' : ''}`}><HomeIcon /> Home</a>
         <a href="#/customers" className={`side-link ${customersActive ? 'active' : ''}`}><BuildingIcon /> Customers</a>
         <a href="#/jobs" className={`side-link ${jobsActive ? 'active' : ''}`}><JobsIcon /> Jobs</a>
+        <div className="side-group">Setup</div>
         <a href="#/references" className={`side-link ${path === '/references' ? 'active' : ''}`}><ThermometerIcon /> Reference instruments</a>
         <a href="#/employees" className={`side-link ${path === '/employees' ? 'active' : ''}`}><PeopleIcon /> Employees</a>
         <div className="sidebar-user">
-          <div><b>{user.name}</b><br /><span className="muted small">{user.roleLabel}</span></div>
-          <button type="button" className="small" onClick={onLogout}>Log out</button>
+          <span className="avatar" aria-hidden="true">{(user.name || '?').trim().charAt(0).toUpperCase()}</span>
+          <div className="who"><b>{user.name}</b><span>{user.roleLabel}</span></div>
+          <button type="button" className="logout" onClick={onLogout} aria-label="Log out" title="Log out">
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5M5 12h11" /></svg>
+          </button>
         </div>
         <div className="sidebar-foot">Prototype · data saved in the database</div>
       </nav>
