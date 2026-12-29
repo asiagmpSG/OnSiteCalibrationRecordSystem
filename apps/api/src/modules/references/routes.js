@@ -76,6 +76,8 @@ export function referenceRoutes(store, { maxUploadBytes }) {
     if (!image) throw notFound('Image not found.');
     const file = await store.readReferenceImage(reference.id, image.storedName);
     if (!file) throw notFound('Image not found.');
+    // The file name changes whenever the image changes, so the browser may keep it (no download on every visit).
+    res.set('Cache-Control', 'private, max-age=31536000, immutable');
     res.type(file.mime).send(file.buffer);
   });
 

@@ -63,6 +63,8 @@ export function employeeRoutes(store, { maxUploadBytes }) {
     const employee = await loadEmployee(req.params.id);
     const image = await store.readEmployeeSignature(employee.id, req.params.storedName);
     if (!image) throw notFound('Signature image not found.');
+    // The file name changes whenever the image changes, so the browser may keep it (no download on every visit).
+    res.set('Cache-Control', 'private, max-age=31536000, immutable');
     res.type(image.mime).send(image.buffer);
   });
 

@@ -16,7 +16,7 @@ const STATUS_CLASS = { progress: 'progress', signature: 'signature', done: 'cali
 const SHORT = { all: 'All', progress: 'In progress', signature: 'To sign', done: 'Signed' };
 
 export default function JobsPage() {
-  const [jobs, setJobs] = useState(null);
+  const [jobs, setJobs] = useState(() => api.last('/jobs') ?? null); // last list at once, then refreshed
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');

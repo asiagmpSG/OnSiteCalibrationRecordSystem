@@ -21,14 +21,15 @@ const LABELS = { details: 'Details', pm: 'PM check', setpoints: 'Set points', re
  * jobs that already have set points are not locked.
  */
 export default function JobPage({ jobId, step: stepParam, presetEquipmentId = null }) {
-  const [job, setJob] = useState(null);
-  const [pm, setPm] = useState(null);
-  const [references, setReferences] = useState([]);
-  const [equipment, setEquipment] = useState(null);
-  const [employees, setEmployees] = useState([]);
-  const [profiles, setProfiles] = useState([]);
-  const [results, setResults] = useState(null);
-  const [reportText, setReportText] = useState(null);
+  // A job opened before shows at once; fresh data replaces it when it arrives.
+  const [job, setJob] = useState(() => (jobId ? api.last(`/jobs/${jobId}`) ?? null : null));
+  const [pm, setPm] = useState(() => (jobId ? api.last(`/jobs/${jobId}/pm`) ?? null : null));
+  const [references, setReferences] = useState(() => api.last('/references') ?? []);
+  const [equipment, setEquipment] = useState(() => api.last('/equipment') ?? null);
+  const [employees, setEmployees] = useState(() => api.last('/employees') ?? []);
+  const [profiles, setProfiles] = useState(() => api.last('/profiles') ?? []);
+  const [results, setResults] = useState(() => (jobId ? api.last(`/jobs/${jobId}/results`)?.setPoints ?? null : null));
+  const [reportText, setReportText] = useState(() => (jobId ? api.last(`/jobs/${jobId}/report-text`) ?? null : null));
   const [activeSp, setActiveSp] = useState(null);
   const [error, setError] = useState('');
 

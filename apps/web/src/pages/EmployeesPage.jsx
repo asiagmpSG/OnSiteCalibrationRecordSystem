@@ -9,7 +9,7 @@ import { PlusIcon, UploadIcon, PencilIcon } from '../components/icons.jsx';
  * (used when they sign on the report page).
  */
 export default function EmployeesPage() {
-  const [employees, setEmployees] = useState(null);
+  const [employees, setEmployees] = useState(() => api.last('/employees') ?? null);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
 
@@ -141,7 +141,7 @@ function EmployeeRow({ employee: e, run }) {
         </>
       )}
       <td data-label="Login">{e.role ? ROLE_LABELS[e.role] ?? e.role : <span className="muted">No login</span>}</td>
-      <td data-label="Signature">{e.signature ? <img className="signature-thumb" src={api.signatureUrl(e)} alt={`Signature of ${e.name}`} /> : <span className="muted">No signature yet</span>}</td>
+      <td data-label="Signature">{e.signature ? <img className="signature-thumb" loading="lazy" src={api.signatureUrl(e)} alt={`Signature of ${e.name}`} /> : <span className="muted">No signature yet</span>}</td>
       <td className="act">
         {editing ? (
           <form id={`edit-${e.id}`} className="row-actions" onSubmit={save}>

@@ -9,7 +9,7 @@ const EMPTY = {
 };
 
 export default function ReferencesPage() {
-  const [references, setReferences] = useState(null);
+  const [references, setReferences] = useState(() => api.last('/references') ?? null);
   const [formats, setFormats] = useState([]);
   const [editing, setEditing] = useState(null); // null = closed, 'new', or a reference id
   const [error, setError] = useState('');
@@ -176,7 +176,7 @@ function CertificateImages({ reference, onChanged }) {
         {reference.certificateImages.map((image, i) => (
           <figure key={image.storedName} className="thumb">
             <a href={api.certificateImageUrl(reference.id, image.storedName)} target="_blank" rel="noreferrer">
-              <img src={api.certificateImageUrl(reference.id, image.storedName)} alt={image.originalName} />
+              <img src={api.certificateImageUrl(reference.id, image.storedName)} alt={image.originalName} loading="lazy" />
             </a>
             <figcaption>
               Page {i + 1}<br /><span className="muted small">{image.originalName}</span><br />

@@ -5,6 +5,8 @@
 
 const TIMEOUT_MS = 30_000;
 const cache = new Map(); // see cached() below
+// Last answer of each page load (GET), so a page opened again can show it at once while it refreshes.
+const last = new Map();
 const CACHE_MS = 60_000;
 
 /**
@@ -38,6 +40,7 @@ async function request(method, url, body, retried = false) {
   if (res.status === 401) cache.clear();
   if (res.status === 401 && url !== '/login' && url !== '/me') window.dispatchEvent(new Event('agmp:logged-out'));
   if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
+  if (method === 'GET') last.set(url, data);
   return data;
 }
 
@@ -68,6 +71,9 @@ function fileForm(field, file, extra = {}) {
 }
 
 export const api = {
+  /** What the server last answered for this address (e.g. '/jobs'), or undefined. Shown at once, then refreshed. */
+  last: (url) => last.get(url),
+
   me: () => cached('/me'),
   login: (login, password) => changing('POST', '/login', { login, password }),
   logout: () => changing('POST', '/logout'),

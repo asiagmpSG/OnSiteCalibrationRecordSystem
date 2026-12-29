@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
 
-/** Equipment register, jobs list and profiles, loaded together (for Home and the Customers pages). */
+/**
+ * Equipment register, jobs list and profiles, loaded together (for Home and the Customers pages).
+ * If they were loaded before, the page shows those at once and refreshes them in the background.
+ */
+const lastRegister = () => {
+  const [equipment, jobs, profiles] = ['/equipment', '/jobs', '/profiles'].map((u) => api.last(u));
+  return equipment && jobs && profiles ? { equipment, jobs, profiles } : null;
+};
+
 export function useRegister() {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(lastRegister);
   const [error, setError] = useState('');
   const reload = useCallback(async () => {
     try {
