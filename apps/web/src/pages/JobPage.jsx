@@ -17,7 +17,8 @@ const LABELS = { details: 'Details', pm: 'PM check', setpoints: 'Set points', re
  * One job, in steps: Details → (PM check, for equipment with a PM checklist) → Set points → Readings → Report.
  * The step number is part of the address (#/jobs/<id>/<step>), so refreshing keeps it;
  * #/jobs/<id>/report always opens the Report step. jobId null = new job: only Details until it is created.
- * With a PM check, set points, readings and report open once the PM checklist is signed (user decision).
+ * With a PM check, set points, readings and report open once the PM checklist is signed (user decision);
+ * jobs that already have set points are not locked.
  */
 export default function JobPage({ jobId, step: stepParam, presetEquipmentId = null }) {
   const [job, setJob] = useState(null);
@@ -66,7 +67,9 @@ export default function JobPage({ jobId, step: stepParam, presetEquipmentId = nu
   useEffect(() => {
     if (jobId && hasPm) api.getPm(jobId).then(setPm).catch((e) => setError(e.message));
   }, [jobId, hasPm]);
-  const pmBlocks = hasPm && !pm?.signature;
+  // Set points stay shut until the PM is signed. Jobs that already had set points before the PM
+  // check existed (or before it was unsigned) keep working; their PM step still shows as not done.
+  const pmBlocks = hasPm && !pm?.signature && !(job?.setPoints?.length > 0);
 
   /** Save only the given fields; everything else on the job is sent unchanged. */
   async function saveJob(changes) {

@@ -466,8 +466,8 @@ export function jobRoutes(store, { maxUploadBytes }) {
 
   router.get('/:id/results', async (req, res) => {
     const job = await loadJob(req.params.id);
-    const results = [];
-    for (const setPoint of job.setPoints) results.push(await resultsFor(job, setPoint));
+    // All set points at once (each reads its own file), not one after another.
+    const results = await Promise.all(job.setPoints.map((setPoint) => resultsFor(job, setPoint)));
     res.json({ jobId: job.id, setPoints: results });
   });
 

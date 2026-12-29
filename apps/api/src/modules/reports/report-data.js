@@ -13,16 +13,30 @@ export async function buildReportData(store, job, profile, user = null) {
   const references = [];
   const setPoints = [];
 
-  for (const setPoint of job.setPoints) {
+  // Load every set point at the same time (each needs its reference and data file), then go
+  // through them in order, so warnings and pages keep the set point order (speed fix, 29 Dec 2026).
+  const referenceById = new Map();
+  const referenceFor = (id) => {
+    if (!referenceById.has(id)) referenceById.set(id, store.getReference(id));
+    return referenceById.get(id);
+  };
+  const loadedAll = await Promise.all(job.setPoints.map(async (setPoint) => {
+    if (!setPoint.referenceId) return {};
+    const reference = await referenceFor(setPoint.referenceId);
+    if (!reference || profile.method === 'display' || profile.method === 'single') return { reference };
+    return { reference, loaded: await loadSetPointReadings(store, job, setPoint, reference) };
+  }));
+
+  job.setPoints.forEach((setPoint, index) => {
     const label = `Set point ${setPoint.setpoint} °C`;
     if (!setPoint.referenceId) {
       warnings.push(`${label}: no reference instrument chosen.`);
-      continue;
+      return;
     }
-    const reference = await store.getReference(setPoint.referenceId);
+    const { reference, loaded } = loadedAll[index];
     if (!reference) {
       warnings.push(`${label}: reference instrument ${setPoint.referenceId} not found.`);
-      continue;
+      return;
     }
     if (!references.some((r) => r.id === reference.id)) references.push(reference);
 
@@ -37,7 +51,6 @@ export async function buildReportData(store, job, profile, user = null) {
         warnings.push(`${label}: Fail (${why} ± ${setPoint.tolerance} °C).`);
       }
     } else {
-      const loaded = await loadSetPointReadings(store, job, setPoint, reference);
       result = setPointResults(profile, setPoint, loaded, recordingSeconds(job, profile));
     }
     setPoints.push({ setPoint, reference, result });
@@ -48,7 +61,7 @@ export async function buildReportData(store, job, profile, user = null) {
     for (const issue of [...(result.importIssues ?? []), ...(result.issues ?? [])]) {
       if (issue.severity !== 'info') warnings.push(`${label}: ${issue.message}`);
     }
-  }
+  });
 
   if (job.setPoints.length === 0) warnings.push('The job has no set points.');
 

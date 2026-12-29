@@ -3,13 +3,33 @@
  * or throws an Error with the server's message.
  */
 
-async function request(method, url, body) {
+const TIMEOUT_MS = 30_000;
+
+/**
+ * One call to the server. Never waits forever: after 30 s it gives up with a message.
+ * A page load (GET) that fails because the connection dropped is tried once more by itself,
+ * so a hiccup doesn't leave the page stuck on "Loading…" (speed fix, 29 Dec 2026).
+ */
+async function request(method, url, body, retried = false) {
   const isForm = body instanceof FormData;
-  const res = await fetch(`/api${url}`, {
-    method,
-    headers: body && !isForm ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  let res;
+  try {
+    res = await fetch(`/api${url}`, {
+      method,
+      headers: body && !isForm ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (method === 'GET' && !retried) return request(method, url, body, true);
+    throw new Error(err.name === 'AbortError' ? 'The server took too long to answer. Please try again.' : 'Could not reach the server. Check the connection and try again.');
+  } finally {
+    clearTimeout(timer);
+  }
+  // Server or database briefly unavailable: try a page load once more.
+  if (method === 'GET' && !retried && (res.status === 502 || res.status === 503 || res.status === 504)) return request(method, url, body, true);
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   // Logged out (session ended): the app shows the login page again.

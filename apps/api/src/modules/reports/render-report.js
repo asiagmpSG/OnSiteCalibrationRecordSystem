@@ -5,6 +5,25 @@ import { esc, formatDate, timeOf, hourMinute, signed, joinWithAnd } from './form
 
 /** Data rows per sheet before a set point's table continues on the next sheet. */
 const ROWS_PER_SHEET = 30;
+/** Room the Maximum / Minimum / Average table takes, in reading rows: the last sheet of a set point holds fewer readings. */
+const SUMMARY_ROWS = 7;
+
+/**
+ * Readings split into sheets of ROWS_PER_SHEET, leaving room on the last sheet for the
+ * Maximum / Minimum / Average table so it never runs into the footer (user, 29 Dec 2026).
+ */
+function chunkRows(rows) {
+  const chunks = [];
+  for (let i = 0; i < Math.max(rows.length, 1); i += ROWS_PER_SHEET) chunks.push(rows.slice(i, i + ROWS_PER_SHEET));
+  const last = chunks[chunks.length - 1];
+  const room = ROWS_PER_SHEET - SUMMARY_ROWS;
+  // Too full for the table too: share those readings evenly over two sheets.
+  if (last.length > room) {
+    const half = Math.ceil(last.length / 2);
+    chunks.splice(chunks.length - 1, 1, last.slice(0, half), last.slice(half));
+  }
+  return chunks;
+}
 /** Set point result tables on the reference/method/results sheet before continuing on the next. */
 const RESULTS_PER_SHEET = 4;
 
@@ -263,10 +282,15 @@ function windowLabel(window) {
 }
 
 /** True when an exact value equals the exact minimum or maximum. */
-function isExtreme(value, result) {
-  if (value === null) return false;
-  const v = new Dec(value);
-  return v.equals(result.exact.min) || v.equals(result.exact.max);
+/**
+ * Highlight every reading equal to the highest or lowest value as printed (all of them, not just
+ * the first; compared at the printed decimals, so readings that print the same are treated the same).
+ */
+function isExtreme(row, result) {
+  if (row.value === null) return false;
+  const shown = row.roundedValue ?? row.value;
+  const eq = (a, b) => a !== null && a !== undefined && new Dec(String(a)).equals(new Dec(String(b)));
+  return eq(result.rounded?.max, shown) || eq(result.rounded?.min, shown) || eq(result.exact.max, row.value) || eq(result.exact.min, row.value);
 }
 
 function dataSheets({ setPoints }) {
@@ -274,14 +298,13 @@ function dataSheets({ setPoints }) {
   for (const { setPoint, result } of setPoints) {
     if (!result.ready) continue;
     const title = `Set Point ${setPoint.setpoint}°C (${windowLabel(result.window)})`;
-    const chunks = [];
-    for (let i = 0; i < Math.max(result.rows.length, 1); i += ROWS_PER_SHEET) chunks.push(result.rows.slice(i, i + ROWS_PER_SHEET));
+    const chunks = chunkRows(result.rows);
 
     chunks.forEach((rows, i) => {
       const last = i === chunks.length - 1;
       const body = rows.map((row) => {
         const value = row.value === null ? row.rawText : row.roundedValue;
-        const cls = isExtreme(row.value, result) ? ' class="hl"' : '';
+        const cls = isExtreme(row, result) ? ' class="hl"' : '';
         return `<tr><td>${esc(timeOf(row.timestamp))}</td><td${cls}>${esc(value)}</td><td>${esc(row.roundedDeviation ?? '')}</td></tr>`;
       }).join('');
       // As in the issued reports: the table spans the page width, the set point title is the
@@ -311,20 +334,20 @@ ${summary}
 /**
  * Vacuum oven readings pages as in the VOL98 report (1230631): title "Set Point 35 Deg C (11:59-16:00)"
  * (times of the first and last reading of the window), columns Time | t(C) | Deviation (Reference - Set
- * Point), no grid lines; maximum / minimum readings highlighted; then a boxed Maximum / Minimum / Average table.
+ * Point), with grid lines like the other ovens' readings pages (user, 29 Dec 2026); maximum / minimum readings
+ * highlighted; then a boxed Maximum / Minimum / Average table.
  */
 function vacuumDataSheets({ setPoints }) {
   const sheets = [];
   for (const { setPoint, result } of setPoints) {
     if (!result.ready) continue;
     const title = `Set Point ${setPoint.setpoint} Deg C (${hourMinute(result.window.start)}-${hourMinute(result.window.end)})`;
-    const chunks = [];
-    for (let i = 0; i < Math.max(result.rows.length, 1); i += ROWS_PER_SHEET) chunks.push(result.rows.slice(i, i + ROWS_PER_SHEET));
+    const chunks = chunkRows(result.rows);
     chunks.forEach((rows, i) => {
       const last = i === chunks.length - 1;
       const body = rows.map((row) => {
         const value = row.value === null ? row.rawText : row.roundedValue;
-        const cls = isExtreme(row.value, result) ? ' class="hl"' : '';
+        const cls = isExtreme(row, result) ? ' class="hl"' : '';
         return `<tr><td>${esc(timeOf(row.timestamp))}</td><td${cls}>${esc(value)}</td><td>${esc(row.roundedDeviation ?? '')}</td></tr>`;
       }).join('');
       const summary = last

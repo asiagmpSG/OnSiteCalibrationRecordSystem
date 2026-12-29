@@ -96,8 +96,22 @@ export function createStore(pool) {
   // ---- Employees (lab table) ----
 
   // Each employee with their login's role, if they have an active login (lab users table).
-  const EMPLOYEE_SQL = `SELECT e.id, e.employee_code, e.name, e.known_as, e.signature_image, e.signature_updated_at, e.active, u.role
+  // The lab system keeps each signature as a long image text (often 0.5 MB or more) in the employees
+  // table. Lists only fetch its short fingerprint (md5); the signature details are worked out once per
+  // image and remembered, so pages don't download every signature each time (speed fix, 29 Dec 2026).
+  const EMPLOYEE_SQL = `SELECT e.id, e.employee_code, e.name, e.known_as, md5(e.signature_image) AS signature_md5, e.signature_updated_at, e.active, u.role
     FROM employees e LEFT JOIN users u ON u.employee_id = e.id AND u.active`;
+  const signatureCache = new Map(); // md5 of the image text -> signature details (or null)
+
+  /** Employees from EMPLOYEE_SQL rows, fetching a signature image only the first time it is seen. */
+  async function toEmployees(rows) {
+    const missing = rows.filter((r) => r.signature_md5 && !signatureCache.has(r.signature_md5)).map((r) => r.id);
+    if (missing.length) {
+      const images = await q(`SELECT id, md5(signature_image) AS signature_md5, signature_image FROM employees WHERE id = ANY($1)`, [missing]);
+      for (const img of images) signatureCache.set(img.signature_md5, signatureMeta(img.signature_image, null));
+    }
+    return rows.map(toEmployee);
+  }
 
   function toEmployee(row) {
     return {
@@ -107,10 +121,15 @@ export function createStore(pool) {
       reportName: row.name,             // printed on reports
       active: row.active,
       role: row.role ?? null,           // login role (intern, engineer, head, management, hr); null = no login
-      signature: signatureMeta(row.signature_image, row.signature_updated_at),
+      signature: signatureFor(row),
       createdAt: null,
       updatedAt: iso(row.signature_updated_at),
     };
+  }
+
+  function signatureFor(row) {
+    const meta = row.signature_md5 ? signatureCache.get(row.signature_md5) : null;
+    return meta ? { ...meta, uploadedAt: iso(row.signature_updated_at) } : null;
   }
 
   async function storeSignatureImage(buffer, mime) {
@@ -262,13 +281,13 @@ export function createStore(pool) {
 
     // Employees (calibration engineers, approving officers) and their signature images
     async listEmployees() {
-      return (await q(`${EMPLOYEE_SQL} WHERE e.active ORDER BY COALESCE(NULLIF(e.known_as, ''), e.name)`)).map(toEmployee);
+      return toEmployees(await q(`${EMPLOYEE_SQL} WHERE e.active ORDER BY COALESCE(NULLIF(e.known_as, ''), e.name)`));
     },
     async getEmployee(id) {
       const n = numericId(id, 'emp');
       if (n === null) return null;
       const rows = await q(`${EMPLOYEE_SQL} WHERE e.id = $1`, [n]);
-      return rows.length ? toEmployee(rows[0]) : null;
+      return rows.length ? (await toEmployees(rows))[0] : null;
     },
     /** Insert (needs a unique employee code) or update the names. The signature is saved separately. */
     async saveEmployee(employee) {

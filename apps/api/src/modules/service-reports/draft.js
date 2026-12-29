@@ -39,6 +39,22 @@ export function suggestServiceNo(date, engineerName) {
 const line = (t) => ({ type: 'p', runs: t ? [{ t }] : [] });
 
 /** pm: the job's PM checklist, if filled in first: its Contact Person and Service Reference No. are used. */
+export const PM_LINE = '-Preventive Maintenance carried out prior to Calibration';
+
+/**
+ * Adds the PM line to a saved service report that doesn't mention it yet (the PM was signed after
+ * the service report was started): after the first run of "-…" lines. Returns null if nothing changes.
+ */
+export function withPmLine(report) {
+  const text = (b) => (b.type === 'p' ? b.runs.map((r) => r.t).join('') : '');
+  if (report.signature || report.details.some((b) => /preventive maintenance/i.test(text(b)))) return null;
+  let at = 0;
+  while (at < report.details.length && text(report.details[at]).trim().startsWith('-')) at += 1;
+  const details = [...report.details];
+  details.splice(at, 0, { type: 'p', runs: [{ t: PM_LINE }] });
+  return { ...report, details };
+}
+
 export function draftServiceReport(job, profile, pm = null) {
   const dates = serviceDates(job);
   const eq = job.equipment ?? {};
@@ -49,6 +65,9 @@ export function draftServiceReport(job, profile, pm = null) {
       ? `-Temperature Performance check carried out at (${points.join(', ')}) Deg C`
       : `-Temperature calibration carried out at (${points.join(', ')}) Deg C`));
   }
+  // PM checklist signed before the service report is opened: say so (wording from Asia GMP's
+  // service reports SR251229P / SR260722ZX).
+  if (pm?.signature) details.push(line(PM_LINE));
   details.push(line(''));
   return {
     fields: {

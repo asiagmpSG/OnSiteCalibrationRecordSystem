@@ -6,7 +6,7 @@ import { badRequest, notFound, forbidden } from '../../lib/errors.js';
 import { pmChecklists } from './checklists.js';
 import { cleanPm, draftPm, missingForSigning } from './content.js';
 import { renderPmHtml } from './render-pm.js';
-import { serviceDates, suggestServiceNo } from '../service-reports/draft.js';
+import { serviceDates, suggestServiceNo, withPmLine } from '../service-reports/draft.js';
 
 /**
  * PM checklist of a job (user request, 28 Dec 2026), for equipment types whose profile has one:
@@ -81,6 +81,10 @@ export function pmRoutes(store) {
     await store.keepEmployeeSignature(employee);
     pm.signature = { employeeId: employee.id, name: employee.reportName, storedName: employee.signature.storedName, sha256: employee.signature.sha256, signedAt: new Date().toISOString(), userId: user.id };
     await store.savePmCheck(job.id, pm);
+    // A service report already started: add "Preventive Maintenance carried out prior to Calibration".
+    const sr = await store.getServiceReport(job.id);
+    const updated = sr && withPmLine(sr);
+    if (updated) await store.saveServiceReport(job.id, updated);
     res.json(answer({ ...ctx, pm }));
   });
 
