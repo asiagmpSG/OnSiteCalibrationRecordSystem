@@ -75,7 +75,8 @@ function Shell({ user, onLogout }) {
     page = <CustomersPage key={`${customer}/${type}`} customer={customer} type={type} />;
   } else if (unitMatch) page = <UnitPage key={unitMatch[1]} id={unitMatch[1]} />;
   else if (jobMatch) {
-    page = <JobPage key={fullPath} jobId={jobMatch[1] === 'new' ? null : jobMatch[1]} step={jobMatch[2] === 'report' ? 'report' : jobMatch[2] ? Number(jobMatch[2]) : 1} presetEquipmentId={params.get('equipment')} />;
+    // Keyed by job (not by step): moving between steps keeps the page and its data instead of loading it all again.
+    page = <JobPage key={`job-${jobMatch[1]}-${params.get('equipment') ?? ''}`} jobId={jobMatch[1] === 'new' ? null : jobMatch[1]} step={jobMatch[2] === 'report' ? 'report' : jobMatch[2] ? Number(jobMatch[2]) : 1} presetEquipmentId={params.get('equipment')} />;
   } else page = <HomePage />;
 
   const customersActive = path.startsWith('/customers') || path.startsWith('/equipment');

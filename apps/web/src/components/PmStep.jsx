@@ -13,8 +13,9 @@ const SAVE_DELAY = 800;
  * signs with their password once every item is answered. Set points open after signing.
  * onChange(pm) tells the job page whether the PM is signed.
  */
-export default function PmStep({ job, onChange }) {
-  const [pm, setPm] = useState(null);
+export default function PmStep({ job, initial = null, onChange }) {
+  // Show what the job page already has straight away; fresh data replaces it when it arrives.
+  const [pm, setPm] = useState(initial);
   const [me, setMe] = useState(null);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
@@ -27,7 +28,8 @@ export default function PmStep({ job, onChange }) {
 
   useEffect(() => {
     api.me().then(setMe).catch(() => {});
-    api.getPm(job.id).then((p) => { setPm(p); latest.current = p; onChange?.(p); }).catch((e) => setError(e.message));
+    if (initial) latest.current = initial;
+    api.getPm(job.id).then((p) => { if (!timer.current) { setPm(p); latest.current = p; onChange?.(p); } }).catch((e) => setError(e.message));
     return () => { if (timer.current) { clearTimeout(timer.current); save(); } };
   }, [job.id]); // eslint-disable-line react-hooks/exhaustive-deps
 

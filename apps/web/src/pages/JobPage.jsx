@@ -67,6 +67,16 @@ export default function JobPage({ jobId, step: stepParam, presetEquipmentId = nu
   useEffect(() => {
     if (jobId && hasPm) api.getPm(jobId).then(setPm).catch((e) => setError(e.message));
   }, [jobId, hasPm]);
+
+  // Moving to another step: the page stays as it is and the job's data is refreshed quietly
+  // in the background (no "Loading…"), so the report step shows the latest readings.
+  const [shownStep, setShownStep] = useState(stepParam);
+  useEffect(() => {
+    if (stepParam === shownStep) return;
+    setShownStep(stepParam);
+    reloadJob();
+    if (jobId && hasPm) api.getPm(jobId).then(setPm).catch(() => {});
+  }, [stepParam]); // eslint-disable-line react-hooks/exhaustive-deps
   // Set points stay shut until the PM is signed. Jobs that already had set points before the PM
   // check existed (or before it was unsigned) keep working; their PM step still shows as not done.
   const pmBlocks = hasPm && !pm?.signature && !(job?.setPoints?.length > 0);
@@ -169,7 +179,7 @@ export default function JobPage({ jobId, step: stepParam, presetEquipmentId = nu
 
       {key === 'pm' && (
         <>
-          <PmStep job={job} onChange={setPm} />
+          <PmStep job={job} initial={pm} onChange={setPm} />
           <StepNav
             onBack={() => goTo('details')}
             onNext={() => goTo('setpoints')}
