@@ -335,8 +335,9 @@ ${summary}
 }
 
 /**
- * Vacuum oven readings pages as in the VOL98 report (1230631): title "Set Point 35 Deg C (11:59-16:00)"
- * (times of the first and last reading of the window), columns Time | t(C) | Deviation (Reference - Set
+ * Vacuum oven readings pages, laid out as in the VOL98 report (1230631), with the drying oven's title and
+ * column names (user, 31 Dec 2026): title "Set Point 35°C (03 Dec 2026 11:59 hrs to 16:00 hrs)", columns
+ * Time | Reference (°C) | Deviation (Reference - Set
  * Point), with grid lines like the other ovens' readings pages (user, 29 Dec 2026); maximum / minimum readings
  * highlighted; then a boxed Maximum / Minimum / Average table.
  */
@@ -344,7 +345,9 @@ function vacuumDataSheets({ setPoints }) {
   const sheets = [];
   for (const { setPoint, result } of setPoints) {
     if (!result.ready) continue;
-    const title = `Set Point ${setPoint.setpoint} Deg C (${hourMinute(result.window.start)}-${hourMinute(result.window.end)})`;
+    // Same title and column names as the drying oven readings pages (user, 31 Dec 2026):
+    // "Set Point 50°C (03 Dec 2026 11:37 hrs to 14:37 hrs)".
+    const title = `Set Point ${setPoint.setpoint}°C (${windowLabel(result.window)})`;
     const chunks = chunkRows(result.rows);
     chunks.forEach((rows, i) => {
       const last = i === chunks.length - 1;
@@ -363,7 +366,7 @@ function vacuumDataSheets({ setPoints }) {
       sheets.push(`<div class="data-block vac">
 <p class="vac-title">${esc(title)}${i > 0 ? ' (continued)' : ''}</p>
 <table class="vac-data">
-<thead><tr><th>Time</th><th>t(C)</th><th>Deviation (Reference - Set Point)</th></tr></thead>
+<thead><tr><th>Time</th><th>Reference (°C)</th><th>Deviation (Reference - Set point)</th></tr></thead>
 <tbody>${body}</tbody></table>
 ${summary}
 </div>`);
