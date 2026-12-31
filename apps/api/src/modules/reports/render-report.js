@@ -4,23 +4,26 @@ import { reportCss } from './report-styles.js';
 import { esc, formatDate, timeOf, hourMinute, signed, joinWithAnd } from './format.js';
 
 /** Data rows per sheet before a set point's table continues on the next sheet. */
-const ROWS_PER_SHEET = 30;
-/** Room the Maximum / Minimum / Average table takes, in reading rows: the last sheet of a set point holds fewer readings. */
-const SUMMARY_ROWS = 7;
+// Measured on the printed A4 page (31 Dec 2026): a readings page has room for 32 rows under the
+// table heading; 31 are used to keep a small gap above the footer.
+const ROWS_PER_SHEET = 31;
+/** Space the Maximum / Minimum / Average box takes, in reading rows (box + gap above it). */
+const SUMMARY_ROWS = 5;
+/** Readings that go with the box when it has to move to a new page, so it never stands alone. */
+const ROWS_WITH_SUMMARY = 3;
 
 /**
- * Readings split into sheets of ROWS_PER_SHEET, leaving room on the last sheet for the
- * Maximum / Minimum / Average table so it never runs into the footer (user, 29 Dec 2026).
+ * Readings split into pages: each page is filled as far as it goes, and the readings only carry on
+ * to another page when they don't fit. The last page keeps room for the Maximum / Minimum / Average
+ * box; if the box doesn't fit, it moves to the next page with the last few readings (user, 31 Dec 2026).
  */
 function chunkRows(rows) {
   const chunks = [];
   for (let i = 0; i < Math.max(rows.length, 1); i += ROWS_PER_SHEET) chunks.push(rows.slice(i, i + ROWS_PER_SHEET));
   const last = chunks[chunks.length - 1];
-  const room = ROWS_PER_SHEET - SUMMARY_ROWS;
-  // Too full for the table too: share those readings evenly over two sheets.
-  if (last.length > room) {
-    const half = Math.ceil(last.length / 2);
-    chunks.splice(chunks.length - 1, 1, last.slice(0, half), last.slice(half));
+  if (last.length > ROWS_PER_SHEET - SUMMARY_ROWS) {
+    const keep = Math.max(1, last.length - ROWS_WITH_SUMMARY);
+    chunks.splice(chunks.length - 1, 1, last.slice(0, keep), last.slice(keep));
   }
   return chunks;
 }

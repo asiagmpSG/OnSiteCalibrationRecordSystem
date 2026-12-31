@@ -254,7 +254,8 @@ export function vacuumMethodText(job, profile) {
 }
 
 /**
- * Vacuum oven results text in the exact wording of VOL98 (no correction sentence, no full stop):
+ * Vacuum oven results text in the wording of VOL98, with a full stop and the correction sentence added
+ * (user, 31 Dec 2026), like the drying oven reports:
  *   "The results of the comparison between Reference Equipment and oven sensor values are within
  *    ± 5 °C (set point 35 °C) and ± 2 °C (set points 50 and 110 °C) (acceptance temperature deviation)"
  * Printed only when every reading in every window is within tolerance (same rule as the drying oven).
@@ -267,7 +268,7 @@ export function vacuumResultsText(job, setPoints, profile) {
   const within = groups.length === 1
     ? `± ${groups[0].tolerance} °C`
     : joinWithAnd(groups.map((g) => `± ${g.tolerance} °C (set point${g.points.length === 1 ? '' : 's'} ${joinWithAnd(g.points)} °C)`));
-  return { paragraphs: [`The results of the comparison between Reference Equipment and oven sensor values are within ${within} (acceptance temperature deviation)`], warnings: base.warnings };
+  return { paragraphs: [`The results of the comparison between Reference Equipment and oven sensor values are within ${within} (acceptance temperature deviation). The correction of reference equipment has been applied.`], warnings: base.warnings };
 }
 
 /** "± 1" for one tolerance shared by all set points; "± 1, ± 2" otherwise. */
